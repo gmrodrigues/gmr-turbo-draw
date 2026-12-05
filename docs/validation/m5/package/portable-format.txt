@@ -1,0 +1,2 @@
+Python zipfile: CRCs, manifesto v2, dois quadros e FPS 24 aprovados.
+Pillow: dois PNGs 256x128, pixel de traço com alfa >240; manifesto de sequência aprovado.

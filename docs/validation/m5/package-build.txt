@@ -1,0 +1,68 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[   0% ] first_scan_filesystem | Started Inicialização do Projeto (5 steps)
+[   0% ] first_scan_filesystem | Escaneando estrutura de arquivos...
+[  16% ] first_scan_filesystem | Carregando nomes de classe globais...
+[  33% ] first_scan_filesystem | Verificando GDExtensions...
+[  50% ] first_scan_filesystem | Criando scripts autoload...
+[  66% ] first_scan_filesystem | Inicializando plugins...
+[  83% ] first_scan_filesystem | Iniciando escaneamento de arquivos...
+[ DONE ] first_scan_filesystem
+
+[   0% ] loading_editor_layout | Started Carregando editor (5 steps)
+[   0% ] loading_editor_layout | Carregando layout do editor...
+[  16% ] loading_editor_layout | Carregando abas...
+[ DONE ] loading_editor_layout
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[   0% ] first_scan_filesystem | Started Inicialização do Projeto (5 steps)
+[   0% ] first_scan_filesystem | Escaneando estrutura de arquivos...
+[  16% ] first_scan_filesystem | Carregando nomes de classe globais...
+[  33% ] first_scan_filesystem | Verificando GDExtensions...
+[  50% ] first_scan_filesystem | Criando scripts autoload...
+[  66% ] first_scan_filesystem | Inicializando plugins...
+[  83% ] first_scan_filesystem | Iniciando escaneamento de arquivos...
+[ DONE ] first_scan_filesystem
+
+[   0% ] savepack | Started Empacotando (102 steps)
+[   1% ] savepack | Armazenando Arquivo: res://package.json
+[   6% ] savepack | Armazenando Arquivo: res://package-lock.json
+[  12% ] savepack | Armazenando Arquivo: res://.godot/exported/133200997/export-3ad5c15c4f3250da0cc7c1af1770d85f-main.scn
+[  17% ] savepack | Armazenando Arquivo: res://scripts/animation/playback.gdc
+[  23% ] savepack | Armazenando Arquivo: res://scripts/drawing/pen_diagnostics.gdc
+[  28% ] savepack | Armazenando Arquivo: res://scripts/drawing/stroke.gdc
+[  33% ] savepack | Armazenando Arquivo: res://scripts/io/image_io.gdc
+[  38% ] savepack | Armazenando Arquivo: res://scripts/io/project_store.gdc
+[  44% ] savepack | Armazenando Arquivo: res://scripts/io/sequence_export.gdc
+[  50% ] savepack | Armazenando Arquivo: res://scripts/model/drawing_document.gdc
+[  55% ] savepack | Armazenando Arquivo: res://scripts/model/drawing_frame.gdc
+[  61% ] savepack | Armazenando Arquivo: res://scripts/model/drawing_layer.gdc
+[  66% ] savepack | Armazenando Arquivo: res://scripts/ui/canvas_view.gdc
+[  71% ] savepack | Armazenando Arquivo: res://scripts/ui/editor.gdc
+[  76% ] savepack | Armazenando Arquivo: res://scripts/ui/file_workflow.gdc
+[  82% ] savepack | Armazenando Arquivo: res://scripts/ui/layer_panel.gdc
+[  87% ] savepack | Armazenando Arquivo: res://scripts/ui/timeline.gdc
+[  93% ] savepack | Armazenando Arquivo: res://scripts/validation/package_smoke.gdc
+[  93% ] savepack | Armazenando Arquivo: res://scenes/main.tscn.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/animation/playback.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/drawing/pen_diagnostics.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/drawing/stroke.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/io/image_io.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/io/project_store.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/io/sequence_export.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/model/drawing_document.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/model/drawing_frame.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/model/drawing_layer.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/ui/canvas_view.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/ui/editor.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/ui/file_workflow.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/ui/layer_panel.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/ui/timeline.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://scripts/validation/package_smoke.gd.remap
+[  93% ] savepack | Armazenando Arquivo: res://.godot/global_script_class_cache.cfg
+[  93% ] savepack | Armazenando Arquivo: res://.godot/uid_cache.bin
+[  93% ] savepack | Armazenando Arquivo: res://project.binary
+[ DONE ] savepack
+
+Pacote: /home/glauber/gmrodrigues.github.com/gmr-turbo-draw/dist/turbo-draw-linux-x86_64.tar.xz

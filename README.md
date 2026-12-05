@@ -18,7 +18,7 @@ M1, M2 e M3 implementadas: interface Godot, desenho com pressão e histórico, c
 | M4 — Animação 2D | Timeline, quadros, onion skin, reprodução e sequência PNG | DRAW-13 a DRAW-15 |
 | M5 — Distribuição e usabilidade | Medições de desempenho e pacote desktop validado | DRAW-16 a DRAW-17 |
 
-As milestones M4 e M5 permanecem planejadas e podem ser refinadas antes da execução. Animação significa inicialmente quadro a quadro; rigging, áudio e exportação de vídeo não estão incluídos neste planejamento.
+M1 a M4 estão concluídas. Na M5, medições e pacote Linux estão implementados; a nova validação física do pacote com a Wacom permanece pendente. Animação significa inicialmente quadro a quadro; rigging, áudio e exportação de vídeo não estão incluídos neste planejamento.
 
 ## Primeira milestone: projeto básico da aplicação
 
@@ -181,3 +181,14 @@ Salvar grava todos os quadros, suas camadas, ordem, durações, FPS e loop em `.
 Em **Arquivo → Exportar sequência PNG**, escolha uma pasta pai e um nome para a subpasta da animação. Ela recebe `frame_0001.png`, `frame_0002.png` etc., nas dimensões do documento, mais `sequence.json` com FPS, loop, ordem e durações. Cada arquivo representa um quadro lógico; durações maiores não duplicam PNGs. Ao reconstruir, mostre cada PNG por `duration_ticks / fps` segundos.
 
 A substituição exige confirmação e aceita somente uma pasta de sequência reconhecida, sem arquivos estranhos. A exportação prepara uma pasta temporária antes de substituir o destino e informa falhas, preservando a sequência anterior. Exportar não limpa alterações nem substitui o projeto editável. Consulte [a validação M4](docs/validation/M4.md).
+
+
+## Pacote Linux e desempenho (M5)
+
+`./bin/package.sh` gera `dist/turbo-draw-linux-x86_64.tar.xz`, um pacote portátil com runtime Godot embarcado. Extraia e execute `launch.sh`; não é necessário instalar Godot ou Node.js para desenhar. O build baixa somente o template Linux oficial necessário, verifica seu SHA256 e inclui licenças, instruções e checksums. A exportação requer Godot 4.7.2 official, Python 3 e as ferramentas descritas no [guia de distribuição](docs/distribution.md).
+
+O alvo inicial é Linux x86_64/kernel ≥ 5.15/glibc ≥ 2.28, OpenGL 3.3 e janela 960 × 640. A validação foi realizada no Arch Linux com Radeon; outras distribuições e plataformas não foram testadas. `./bin/test-package.sh` valida o pacote fora do repositório e `--visual` também renderiza e captura o editor.
+
+As [medições M5](docs/validation/m5/performance.md) registram cinco cenários, tempos de traço, apresentação, troca de quadros, save/load e pico RSS. Traços ficaram dentro da meta local; muitas camadas semitransparentes e muitos blocos aumentam o custo de composição e arquivos. DRAW-18 e DRAW-19 registram esses gargalos com prioridade alta. Os limites de arquivo não são garantia de fluidez.
+
+O [registro M5](docs/validation/M5.md) separa testes do pacote, evidência histórica da Wacom e a nova validação física pendente. Para o teste físico, execute o pacote com `-- --pen-test`; o diagnóstico é local e a execução comum não registra eventos.

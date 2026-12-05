@@ -1,0 +1,32 @@
+GMR Turbo Draw — Linux x86_64
+
+Extraia a pasta inteira e execute ./launch.sh (ou clique no executável turbo-draw).
+Não requer Godot, Node.js ou o repositório instalado. Não requer sudo.
+Caso o gerenciador remova a permissão: chmod +x launch.sh turbo-draw
+
+Alvo: Linux x86_64, kernel >= 5.15, glibc >= 2.28, CPU SSE4.2, OpenGL >= 3.3,
+X11 ou Wayland/XWayland, janela >= 960x640. Recomenda-se 4 GB de RAM.
+Validado no Arch Linux, kernel 7.3.4 e AMD Ryzen 7 5700U/Radeon.
+O piso glibc vem dos símbolos do runtime; outras distribuições não foram testadas.
+
+Pincel B; borracha E; Ctrl+Z desfaz; Ctrl+Y refaz. Roda dá zoom;
+Espaço+arrastar ou botão do meio desloca; F ajusta página; 1 mostra 100%.
+Ctrl+S salva .tdraw; Ctrl+O abre; Ctrl+N cria. Ctrl+Shift+S salva como.
+A timeline cria/duplica/ordena quadros, FPS e duração controlam o tempo.
+Enter ou ▶ inicia a prévia; selecione um quadro ou pare para editar.
+Onion mostra os vizinhos sem modificar a imagem. Arquivo exporta PNG e sequência.
+
+Wacom CTL-4100: pressão depende do driver e sessão gráfica. Não há inclinação
+nem borracha invertida anunciadas nesse modelo. Use E para apagar. Botões
+laterais dependem do mapeamento do sistema (direito: borracha; meio: pan).
+Windows/macOS/ARM e outros tablets não foram validados.
+
+Diagnóstico opcional: ./launch.sh -- --pen-test
+Grava somente eventos recebidos nesta aplicação em user://pen-test.json,
+normalmente ~/.local/share/godot/app_userdata/GMR Turbo Draw/pen-test.json.
+A execução comum não registra eventos. Não compartilhe o relatório sem revisar.
+
+Código, instruções de build e validações:
+https://github.com/gmrodrigues/gmr-turbo-draw
+Runtime: Godot 4.7.2, licença MIT em GODOT-LICENSE.txt; avisos em GODOT-COPYRIGHT.txt.
+Licenças de componentes do engine: https://godotengine.org/license/

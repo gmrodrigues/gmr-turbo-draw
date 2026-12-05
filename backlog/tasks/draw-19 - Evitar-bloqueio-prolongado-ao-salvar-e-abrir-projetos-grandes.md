@@ -1,0 +1,28 @@
+---
+id: DRAW-19
+title: Evitar bloqueio prolongado ao salvar e abrir projetos grandes
+status: To Do
+assignee: []
+created_date: '2026-12-05T18:29:00Z'
+labels:
+  - desempenho
+dependencies:
+  - DRAW-16
+documentation:
+  - docs/validation/M5.md
+priority: high
+ordinal: 19000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Medição M5: referência 1024²/8 camadas/12 quadros salva em 2544,5 ms (meta ≤ 2000 ms); 4096²/16/24 salva em 13559,7 ms e abre em 12226,7 ms. Validação integral do temporário e codificação/decodificação de muitos PNGs são síncronas. Evidências: docs/validation/m5/performance/reference.json e large_sparse.json. Investigar fila assíncrona com progresso/cancelamento e otimização sem retirar validações de integridade.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Medir save/load de referência e estresse no protocolo M5 antes/depois.
+- [ ] #2 Manter arquivo anterior e documento diante de erro ou cancelamento.
+- [ ] #3 Interface permanece responsiva durante operações longas e informa progresso.
+<!-- AC:END -->

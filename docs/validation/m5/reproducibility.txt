@@ -1,0 +1,2 @@
+Duas exportações finais: SHA256 idêntico.
+f0d473a5dd3fa531ac650bd1d528a234fedb30d8a83bd0ab234d2f62d307cf4b  turbo-draw-linux-x86_64.tar.xz

@@ -54,7 +54,7 @@ func _ready() -> void:
 	var brand := label("TURBO DRAW", 22)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(brand)
-	header.add_child(label("ESTÚDIO 2D  /  M4", 13))
+	header.add_child(label("ESTÚDIO 2D  /  M5", 13))
 	var menus := HBoxContainer.new()
 	column.add_child(menus)
 	var file_menu := MenuButton.new()
@@ -177,6 +177,8 @@ func _ready() -> void:
 	add_child(files)
 	files.setup(self)
 	_update_history()
+	if "--self-test" in OS.get_cmdline_user_args():
+		add_child(load("res://scripts/validation/package_smoke.gd").new())
 	if "--pen-test" in OS.get_cmdline_user_args():
 		call_deferred("_start_pen_test")
 

@@ -28,3 +28,7 @@ Thumbs.db
 .env.*
 !.env.example
 !.env.*.example
+
+# Ferramentas Python de empacotamento
+__pycache__/
+*.py[cod]
