@@ -12,6 +12,10 @@ A referência Wacom representa a experiência de entrada com caneta e pressão e
 
 Cada push em `main` executa os testes e publica a versão web no GitHub Pages e os pacotes em `continuous`. Tags `v*` geram releases versionadas. Linux recebe AppImage x86_64 e tar.xz; Windows, ZIP x86_64 com `.exe`; macOS, ZIP universal com `.app`. AppImage é um formato exclusivo de Linux. Os pacotes não possuem assinatura comercial; no macOS, pode ser necessário liberar o aplicativo em Privacidade e Segurança. A execução automatizada desktop cobre Linux; Windows e macOS precisam de validação nativa.
 
+No Linux, dê permissão de execução ao AppImage (`chmod +x TurboDraw-Linux-x86_64.AppImage`) e execute-o. No Windows, extraia o ZIP e abra `TurboDraw.exe`. No macOS, extraia o ZIP e abra o `.app`.
+
+[Registro da primeira publicação e seus testes](docs/validation/RELEASES.md).
+
 A versão web requer WebAssembly e WebGL 2.0. Abrir/importar usa o seletor do navegador; salvar/exportar baixa o arquivo para seu computador. Sequências PNG são baixadas em ZIP. Salve uma cópia `.tdraw` para guardar seu trabalho. Não há envio dos desenhos para um servidor. Atalhos reservados pelo navegador e pressão da caneta podem variar entre sistemas; para desenho prolongado, use o pacote desktop.
 
 ## Comece aqui
