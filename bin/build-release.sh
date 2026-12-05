@@ -9,10 +9,14 @@ for target in Web 'Windows x86_64' 'macOS Universal'; do
     'Windows x86_64') output=dist/windows/TurboDraw.exe ;;
     *) output=dist/macos/TurboDraw.zip ;;
   esac
-  godot --headless --path . --export-release "$target" "$output" > .local/export-release.txt 2>&1
+  if ! godot --headless --path . --export-release "$target" "$output" > .local/export-release.txt 2>&1; then
+    cat .local/export-release.txt
+    exit 1
+  fi
   cat .local/export-release.txt
   if rg -q '^(SCRIPT ERROR:|ERROR:)' .local/export-release.txt; then exit 1; fi
 done
+zip -j -g dist/macos/TurboDraw.zip packaging/LEIA-ME.txt packaging/GODOT-LICENSE.txt packaging/GODOT-COPYRIGHT.txt
 cp dist/macos/TurboDraw.zip dist/release/TurboDraw-macOS-universal.zip
 cp packaging/{LEIA-ME.txt,GODOT-LICENSE.txt,GODOT-COPYRIGHT.txt} dist/windows/
 (cd dist/windows && zip -qr ../release/TurboDraw-Windows-x86_64.zip .)

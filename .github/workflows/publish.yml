@@ -22,7 +22,7 @@ jobs:
       - name: Install official Godot and export templates
         run: ./bin/setup-ci.sh
       - name: Install graphical test dependencies
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri desktop-file-utils
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri desktop-file-utils ripgrep
       - name: Import and validate scripts
         run: godot --headless --editor --path . --import
       - name: Headless regression tests
