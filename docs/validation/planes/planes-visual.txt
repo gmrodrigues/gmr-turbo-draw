@@ -21,7 +21,7 @@ PASS Meia pressão mantém diâmetro controlado de 20px
 PASS 75% de pressão amplia gradualmente para 45px
 PASS Pressão máxima mantém área ampla de 80px
 PASS Gesto contínuo cresce de fino para amplo com a pressão
-PASS Salva e reabre formato v4: 
+PASS Salva e reabre formato v4:
 PASS Persistência preserva subcamadas e composição
 PASS Duplicação de quadro copia pintura e sombra
 PASS Cópia de pintura é independente

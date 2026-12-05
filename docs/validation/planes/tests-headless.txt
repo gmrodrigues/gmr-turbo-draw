@@ -7,7 +7,7 @@ PASS Ferramentas disponíveis após M2
 PASS Área central utilizável
 PASS Ctrl+N abre diálogo
 PASS Foco inicial na largura
-PASS Rejeita largura: 
+PASS Rejeita largura:
 PASS Rejeita largura: abc
 PASS Rejeita largura: 0
 PASS Rejeita largura: -1
@@ -18,7 +18,7 @@ PASS Rejeita altura: 0
 PASS Rejeita altura: -1
 PASS Rejeita altura: 8193
 PASS Rejeita altura: abc
-PASS Rejeita altura: 
+PASS Rejeita altura:
 PASS Aceita extremos 1 e 8192
 PASS Esc cancela sem criar documento
 PASS Tab navega para altura
@@ -135,8 +135,8 @@ PASS Desfazer criação remove a camada
 PASS Refazer criação e traço preserva identidade e pixels
 PASS Undo até estado salvo remove marca de alteração
 PASS Redo após estado salvo recoloca marca de alteração
-PASS Projeto .tdraw é gravado com sucesso: 
-PASS Projeto salvo é reaberto: 
+PASS Projeto .tdraw é gravado com sucesso:
+PASS Projeto salvo é reaberto:
 PASS Ida e volta preserva dimensões, ordem, nomes, IDs, visibilidade, opacidade, camada ativa e pixels
 PASS Projeto aberto começa limpo sem histórico de sessão
 PASS Novos IDs não colidem após reabrir
@@ -490,7 +490,7 @@ PASS Meia pressão mantém diâmetro controlado de 20px
 PASS 75% de pressão amplia gradualmente para 45px
 PASS Pressão máxima mantém área ampla de 80px
 PASS Gesto contínuo cresce de fino para amplo com a pressão
-PASS Salva e reabre formato v4: 
+PASS Salva e reabre formato v4:
 PASS Persistência preserva subcamadas e composição
 PASS Duplicação de quadro copia pintura e sombra
 PASS Cópia de pintura é independente

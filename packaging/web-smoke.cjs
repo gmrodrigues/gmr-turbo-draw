@@ -13,10 +13,10 @@ const { chromium } = require('playwright');
   if (!response.ok()) throw new Error(`HTTP ${response.status()}`);
   await page.waitForFunction(() => {
     const overlay = document.getElementById('status');
-    if (!overlay) return false;
+    if (!overlay) return !!document.getElementById('canvas');
     const style = getComputedStyle(overlay);
     return style.display === 'none' || style.visibility === 'hidden';
-  }, {timeout: 90000});
+  }, null, {timeout: 90000});
   await page.waitForTimeout(2000);
   await page.screenshot({path: '.local/web-startup.png'});
   if (errors.length) throw new Error(errors.join('\n'));

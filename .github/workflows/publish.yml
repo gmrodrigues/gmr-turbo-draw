@@ -28,7 +28,7 @@ jobs:
       - name: Headless regression tests
         run: ./bin/test.sh
       - name: Graphical regression tests
-        run: xvfb-run -a ./bin/test.sh --visual
+        run: xvfb-run -a ./bin/test.sh --visual --audio-driver Dummy
       - name: Build Web, Linux AppImage, Windows and macOS
         run: ./bin/build-release.sh
       - name: Verify Web runtime in Chromium
@@ -39,6 +39,11 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           NODE_PATH="$PWD/.local/web-test/node_modules" node packaging/web-smoke.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: web-validation
+          path: .local/web-startup.png
+          if-no-files-found: error
       - name: Verify Linux package
         run: ./bin/test-package.sh
       - name: Verify AppImage without FUSE
