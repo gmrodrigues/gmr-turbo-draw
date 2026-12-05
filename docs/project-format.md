@@ -97,3 +97,8 @@ A estrutura de quadros v2 é mantida. A raiz acrescenta `show_all_sketches` (boo
 A versão 3 evita que leitores antigos ignorem silenciosamente esboços. Projetos v1/v2 são lidos com canais de esboço vazios e preferências desativadas. O limite de 16384 blocos e 256 MiB é **compartilhado** por desenho final e esboços de todas as camadas/quadros. Esboços preservam cor e alfa RGBA8, usando o mesmo orçamento de histórico, que continua sendo estado de sessão.
 
 As preferências individual e global são persistidas e participam do histórico. O override transitório Ctrl pertence à visualização e não é serializado. Esboços são referências: não entram na composição usada para exportar PNG/sequência ou nas referências onion skin. A visualização intercala cada esboço acima de sua camada, independentemente da visibilidade/opacidade dos pixels finais dessa camada.
+
+
+### Opacidade do esboço (extensão compatível da v3)
+
+Cada camada pode conter `sketch_opacity`, número finito de 0 a 1. A ausência em arquivos v3 anteriores significa 0,25; v1/v2 também iniciam com 0,25. A escrita atual grava o campo. É uma preferência de visualização por camada, copiada e incluída no histórico junto aos metadados. Ctrl aplica temporariamente `max(0.9, sketch_opacity)` na composição visual, sem mudar o valor salvo nem os pixels. Como as imagens não mudam, não há perda de dados ao abrir com um leitor v3 anterior que desconheça a preferência.

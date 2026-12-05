@@ -14,6 +14,7 @@ Espaço+arrastar ou botão do meio desloca; F ajusta página; 1 mostra 100%.
 Ctrl+S salva .tdraw; Ctrl+O abre; Ctrl+N cria. Ctrl+Shift+S salva como.
 Segure Ctrl ao desenhar/apagar para usar o esboço separado da camada.
 Os checkboxes abaixo de Camada visível controlam esboços; Ctrl mostra todos.
+Opacidade esboço %: padrão 25%; Ctrl usa pelo menos 90% e preserva valores maiores.
 Esboços são salvos no .tdraw v3, mas não entram em PNGs e sequências.
 A timeline cria/duplica/ordena quadros, FPS e duração controlam o tempo.
 Enter ou ▶ inicia a prévia; selecione um quadro ou pare para editar.

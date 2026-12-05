@@ -8,6 +8,9 @@ var visible_input: CheckBox
 var sketch_input: CheckBox
 var all_sketches_input: CheckBox
 var opacity_input: SpinBox
+var sketch_opacity_input: SpinBox
+var sketch_override_readout: Label
+var sketch_override := false
 var add_button: Button
 var delete_button: Button
 var up_button: Button
@@ -67,6 +70,26 @@ func _ready() -> void:
 		if not updating:
 			_operate(func(): document.set_all_sketches_visible(value)))
 	add_child(all_sketches_input)
+	var sketch_opacity_row := HBoxContainer.new()
+	add_child(sketch_opacity_row)
+	var sketch_caption := Label.new()
+	sketch_caption.text = "Opacidade esboço %"
+	sketch_caption.add_theme_font_size_override("font_size", 13)
+	sketch_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sketch_opacity_row.add_child(sketch_caption)
+	sketch_opacity_input = SpinBox.new()
+	sketch_opacity_input.min_value = 0
+	sketch_opacity_input.max_value = 100
+	sketch_opacity_input.step = 1
+	sketch_opacity_input.value = 25
+	sketch_opacity_input.tooltip_text = "Ctrl usa pelo menos 90%, sem alterar este valor."
+	sketch_opacity_input.value_changed.connect(func(value: float):
+		if not updating:
+			_operate(func(): document.set_sketch_opacity(value / 100.0)))
+	sketch_opacity_row.add_child(sketch_opacity_input)
+	sketch_override_readout = Label.new()
+	sketch_override_readout.add_theme_font_size_override("font_size", 12)
+	add_child(sketch_override_readout)
 	var opacity_row := HBoxContainer.new()
 	add_child(opacity_row)
 	var caption := Label.new()
@@ -87,6 +110,17 @@ func _ready() -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(hint)
 	refresh()
+
+func set_sketch_override(value: bool) -> void:
+	sketch_override = value
+	_update_sketch_readout()
+
+func _update_sketch_readout() -> void:
+	if sketch_override_readout == null:
+		return
+	sketch_override_readout.visible = sketch_override and document != null
+	if document != null:
+		sketch_override_readout.text = "Com Ctrl: %d%%" % roundi(maxf(0.9, document.active_layer().sketch_opacity) * 100)
 
 func _button(text: String, action: Callable) -> Button:
 	var control := Button.new()
@@ -122,7 +156,7 @@ func refresh() -> void:
 		return
 	updating = true
 	listing.clear()
-	for control in [name_input, visible_input, sketch_input, all_sketches_input, opacity_input]:
+	for control in [name_input, visible_input, sketch_input, all_sketches_input, opacity_input, sketch_opacity_input]:
 		if control is LineEdit:
 			control.editable = document != null
 		elif control is SpinBox:
@@ -146,6 +180,7 @@ func refresh() -> void:
 		sketch_input.button_pressed = layer.sketch_visible
 		all_sketches_input.button_pressed = document.show_all_sketches
 		opacity_input.value = layer.opacity * 100
+		sketch_opacity_input.value = layer.sketch_opacity * 100
 		var position: int = document.layers.find(layer)
 		up_button.disabled = position == document.layers.size() - 1
 		down_button.disabled = position == 0
@@ -158,6 +193,8 @@ func refresh() -> void:
 			control.disabled = true
 		name_input.editable = false
 		opacity_input.editable = false
+		sketch_opacity_input.editable = false
 		for index in range(listing.item_count):
 			listing.set_item_disabled(index, true)
+	_update_sketch_readout()
 	updating = false

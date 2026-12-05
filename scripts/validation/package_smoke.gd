@@ -84,6 +84,8 @@ func run() -> void:
 	check(document.get_pixel(Vector2i(90, 100)).a == 0 and document.active_layer().sketch_tiles.has(sketch_key), "Ctrl desenha em esboço separado no pacote")
 	check(not app.canvas.ctrl_held and not document.show_all_sketches, "Soltar Ctrl restaura visibilidade no pacote")
 	app.layer_panel.sketch_input.button_pressed = true
+	check(is_equal_approx(document.active_layer().sketch_opacity, 0.25), "Opacidade de esboço padrão é 25% no pacote")
+	app.layer_panel.sketch_opacity_input.value = 95
 	app.timeline.duplicate_button.pressed.emit()
 	await get_tree().process_frame
 	check(document.frames.size() == 2, "Timeline duplica quadro no pacote")
@@ -95,6 +97,7 @@ func run() -> void:
 	document = app.canvas.document
 	check(document.frames.size() == 2 and document.active_frame().duration_ticks == 2 and document.get_pixel(Vector2i(90, 64)).a > 0.9, "Reabertura conserva pixels, quadros e duração")
 	check(document.active_layer().sketch_visible and document.active_layer().sketch_tiles.has(Vector2i(1, 1)), "Pacote reabre esboços e preferência de visibilidade")
+	check(is_equal_approx(document.active_layer().sketch_opacity, 0.95), "Pacote reabre opacidade de esboço em 95%")
 	document.select_frame(document.frames[0].id)
 	app.playback.frame_shown.connect(func(_identifier): events.frames += 1)
 	app.toggle_preview()

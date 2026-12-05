@@ -1,6 +1,7 @@
 extends Control
 
 signal view_changed
+signal sketch_override_changed(active: bool)
 signal input_sample(info: Dictionary)
 signal stroke_finished
 const Stroke = preload("res://scripts/drawing/stroke.gd")
@@ -132,6 +133,7 @@ func _set_ctrl(value: bool) -> void:
 		finish_stroke()
 		_start_stroke(point)
 	_layers_changed()
+	sketch_override_changed.emit(ctrl_held)
 
 func _start_stroke(point: Vector2) -> void:
 	if document == null or not editing_enabled:

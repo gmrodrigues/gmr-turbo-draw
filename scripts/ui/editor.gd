@@ -144,6 +144,7 @@ func _ready() -> void:
 	layer_panel = LayerPanel.new()
 	layer_panel.operation_requested.connect(_edit_action)
 	panel.add_child(layer_panel)
+	canvas.sketch_override_changed.connect(layer_panel.set_sketch_override)
 	panel.add_child(HSeparator.new())
 	panel.add_child(label("HISTÓRICO", 13))
 	undo_button = button("Desfazer · Ctrl+Z", undo)

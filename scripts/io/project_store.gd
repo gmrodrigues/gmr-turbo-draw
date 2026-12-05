@@ -175,6 +175,10 @@ static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Reso
 			if not spec.get("sketch_visible") is bool or not spec.get("sketch_tiles") is Array:
 				return "Metadados de esboço inválidos."
 			layer.sketch_visible = spec.sketch_visible
+			var opacity: Variant = spec.get("sketch_opacity", 0.25)
+			if not (opacity is float or opacity is int) or not is_finite(float(opacity)) or opacity < 0 or opacity > 1:
+				return "Opacidade de esboço inválida."
+			layer.sketch_opacity = float(opacity)
 			error = _read_tiles(spec.sketch_tiles, layer.sketch_tiles, document, reader, entries, expected, totals, base + "sketch/")
 			if not error.is_empty():
 				return error
@@ -236,7 +240,7 @@ static func save_project(document: Resource, path: String) -> String:
 	for frame in document.frames:
 		var frame_spec := {"id": frame.id, "duration_ticks": frame.duration_ticks, "active_layer_id": frame.active_layer_id, "layers": []}
 		for layer in frame.layers:
-			var spec := {"id": layer.id, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible, "tiles": [], "sketch_tiles": []}
+			var spec := {"id": layer.id, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible, "sketch_opacity": layer.sketch_opacity, "tiles": [], "sketch_tiles": []}
 			for key in layer.tiles:
 				count += 1
 				spec.tiles.append({"x": key.x, "y": key.y, "file": "frames/%d/layers/%d/%d_%d.png" % [frame.id, layer.id, key.x, key.y]})

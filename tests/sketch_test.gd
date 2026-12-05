@@ -28,7 +28,7 @@ func sketches_equal(a: Resource, b: Resource) -> bool:
 		for l in range(a.frames[f].layers.size()):
 			var x: Resource = a.frames[f].layers[l]
 			var y: Resource = b.frames[f].layers[l]
-			if x.sketch_visible != y.sketch_visible or x.sketch_tiles.size() != y.sketch_tiles.size(): return false
+			if x.sketch_visible != y.sketch_visible or not is_equal_approx(x.sketch_opacity, y.sketch_opacity) or x.sketch_tiles.size() != y.sketch_tiles.size(): return false
 			for key in x.sketch_tiles:
 				if not y.sketch_tiles.has(key) or x.sketch_tiles[key].get_data() != y.sketch_tiles[key].get_data(): return false
 	return true
@@ -56,7 +56,7 @@ func run() -> void:
 	check(not bottom.sketch_visible, "Visibilidade individual tem undo")
 	document.redo()
 	paint(document, Vector2(40, 40), Vector2(40, 40), Color.BLUE, 20)
-	check(composed(document, Vector2i(40, 40)).r > 0.99, "Esboço é composto acima da própria camada")
+	check(same_color(composed(document, Vector2i(40, 40)), Color.BLUE.blend(Color(1, 0, 0, 0.25))), "Esboço é composto acima da própria camada")
 	var upper: Resource = document.add_layer()
 	paint(document, Vector2(40, 40), Vector2(40, 40), Color.GREEN, 20)
 	check(composed(document, Vector2i(40, 40)).g > 0.99, "Camada superior cobre esboço da inferior")
@@ -198,6 +198,7 @@ func run() -> void:
 	await control(true)
 	app.canvas.notification(Control.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	check(not app.canvas.ctrl_held and app.canvas.stroke == null, "Perda de foco remove override Ctrl e encerra gesto")
+	await control(false)
 	ui_doc.set_layer_visible(false)
 	await control(true)
 	gesture(Vector2(170, 30), Vector2(200, 30))
@@ -215,6 +216,7 @@ func run() -> void:
 	await control(false)
 	check(sketch_pixel(ui_doc.active_layer(), Vector2i(180, 90)).a > 0.99 and sketch_pixel(ui_doc.frames[0].layers[1], Vector2i(180, 90)).a == 0, "Entrada Ctrl respeita quadro ativo")
 	# Colored references used to inspect actual renderer and visibility transitions.
+	var hidden_reference: Image
 	var visual := fresh()
 	draft(visual, Vector2(40, 40), Color.RED)
 	visual.add_layer()
@@ -225,22 +227,99 @@ func run() -> void:
 	if DisplayServer.get_name() != "headless":
 		var shown: Image = await rendered()
 		check(viewport_pixel(shown, Vector2(40, 40)).r > 0.9 and viewport_pixel(shown, Vector2(100, 40)).b > 0.9, "Ctrl renderiza esboços de todas as camadas")
-	await capture("sketches/ctrl-all.png")
+	await capture("sketch-opacity/ctrl-all.png")
 	await control(false)
 	if DisplayServer.get_name() != "headless":
 		var hidden: Image = await rendered()
+		hidden_reference = hidden
 		check(not same_color(viewport_pixel(hidden, Vector2(40, 40)), Color.RED) and not same_color(viewport_pixel(hidden, Vector2(100, 40)), Color.BLUE), "Soltar Ctrl restaura ocultação na imagem renderizada")
 	panel.sketch_input.button_pressed = true
 	await process_frame
 	if DisplayServer.get_name() != "headless":
 		var individual: Image = await rendered()
-		check(not same_color(viewport_pixel(individual, Vector2(40, 40)), Color.RED) and viewport_pixel(individual, Vector2(100, 40)).b > 0.9, "Checkbox individual renderiza apenas esboço da camada escolhida")
-	await capture("sketches/individual.png")
+		check(not same_color(viewport_pixel(individual, Vector2(40, 40)), Color.RED) and same_color(viewport_pixel(individual, Vector2(100, 40)), viewport_pixel(hidden_reference, Vector2(100, 40)).blend(Color(0, 0, 1, 0.25))), "Checkbox individual renderiza apenas esboço da camada escolhida")
+	await capture("sketch-opacity/individual.png")
 	panel.all_sketches_input.button_pressed = true
-	await capture("sketches/all.png")
+	await capture("sketch-opacity/all.png")
 	await resize_window(Vector2i(960, 640))
 	check(app.canvas.size.x >= 480 and app.canvas.size.y >= 400, "Controles preservam área útil na janela mínima")
-	await capture("sketches/minimum.png")
+	await capture("sketch-opacity/minimum.png")
+	var opacity_doc := fresh()
+	var base_layer: Resource = opacity_doc.active_layer()
+	draft(opacity_doc, Vector2(100, 60), Color.RED)
+	var raw_before: PackedByteArray = base_layer.sketch_tiles[Vector2i(1, 0)].get_data()
+	check(is_equal_approx(base_layer.sketch_opacity, 0.25), "Esboço inicia com opacidade 25%")
+	opacity_doc.set_sketch_visible(true)
+	for value in [0.0, 0.25, 0.9, 0.95, 1.0]:
+		opacity_doc.set_sketch_opacity(value)
+		check(absf(composed(opacity_doc, Vector2i(100, 60)).a - value) < 0.01, "Opacidade normal respeita %d%%" % roundi(value * 100))
+		check(absf(composed(opacity_doc, Vector2i(100, 60), true).a - maxf(0.9, value)) < 0.01, "Ctrl usa max(90%%, %d%%)" % roundi(value * 100))
+	check(base_layer.sketch_tiles[Vector2i(1, 0)].get_data() == raw_before, "Opacidade de exibição não altera pixels do esboço")
+	opacity_doc.set_sketch_opacity(0.95)
+	opacity_doc.undo()
+	check(is_equal_approx(base_layer.sketch_opacity, 1.0), "Opacidade de esboço tem undo")
+	opacity_doc.redo()
+	check(is_equal_approx(base_layer.sketch_opacity, 0.95), "Opacidade de esboço tem redo")
+	var opacity_copy: Resource = opacity_doc.add_frame(true)
+	check(is_equal_approx(opacity_doc.active_layer().sketch_opacity, 0.95), "Duplicação preserva opacidade do esboço")
+	opacity_doc.set_sketch_opacity(0.5)
+	check(is_equal_approx(base_layer.sketch_opacity, 0.95), "Opacidade de cópia é independente")
+	var opacity_path := temp_dir.path_join("opacity.tdraw")
+	check(Store.save_project(opacity_doc, opacity_path).is_empty(), "Salva opacidades de esboço por quadro")
+	var opacity_loaded := Store.read_project(opacity_path)
+	check(not opacity_loaded.has("error") and sketches_equal(opacity_doc, opacity_loaded.document), "Reabre todas as opacidades do esboço")
+	var opacity_reader := ZIPReader.new()
+	opacity_reader.open(opacity_path)
+	var opacity_manifest: Dictionary = JSON.parse_string(opacity_reader.read_file("manifest.json").get_string_from_utf8())
+	var opacity_blocks := {}
+	for name in opacity_reader.get_files():
+		if name.ends_with(".png"): opacity_blocks[name] = opacity_reader.read_file(name)
+	opacity_reader.close()
+	for bad_value in [-0.1, 1.1, "95", true]:
+		var malformed := opacity_manifest.duplicate(true)
+		malformed.frames[0].layers[0].sketch_opacity = bad_value
+		archive(broken, malformed, opacity_blocks)
+		check(Store.read_project(broken).has("error"), "Recusa opacidade de esboço inválida: " + str(bad_value))
+	for frame in opacity_manifest.frames:
+		for layer in frame.layers: layer.erase("sketch_opacity")
+	archive(broken, opacity_manifest, opacity_blocks)
+	var missing_opacity := Store.read_project(broken)
+	check(not missing_opacity.has("error") and is_equal_approx(missing_opacity.document.active_layer().sketch_opacity, 0.25), "Projetos v3 anteriores sem opacidade usam 25%")
+	opacity_doc.select_frame(opacity_copy.id)
+	app.install_document(opacity_doc, "")
+	await resize_window(Vector2i(1280, 800))
+	panel.sketch_opacity_input.value = 25
+	await process_frame
+	check(is_equal_approx(opacity_doc.active_layer().sketch_opacity, 0.25), "Controle ajusta opacidade da camada ativa")
+	opacity_doc.set_sketch_visible(false)
+	var background: Image
+	if DisplayServer.get_name() != "headless": background = await rendered()
+	opacity_doc.set_sketch_visible(true)
+	if DisplayServer.get_name() != "headless":
+		var quarter: Image = await rendered()
+		check(same_color(viewport_pixel(quarter, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(Color(1, 0, 0, 0.25))), "Renderização mostra esboço a 25%")
+	await capture("sketch-opacity/opacity-25.png")
+	await control(true)
+	check(is_equal_approx(panel.sketch_opacity_input.value, 25), "Ctrl não altera o valor configurado no controle")
+	check(panel.sketch_override_readout.visible and "90%" in panel.sketch_override_readout.text, "Medidor mostra reforço temporário em 90%")
+	if DisplayServer.get_name() != "headless":
+		var strong: Image = await rendered()
+		check(same_color(viewport_pixel(strong, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(Color(1, 0, 0, 0.9))), "Renderização com Ctrl sobe de 25% para 90%")
+	await capture("sketch-opacity/ctrl-90.png")
+	await control(false)
+	if DisplayServer.get_name() != "headless":
+		var restored: Image = await rendered()
+		check(same_color(viewport_pixel(restored, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(Color(1, 0, 0, 0.25))), "Soltar Ctrl restaura 25% na renderização")
+	check(not panel.sketch_override_readout.visible, "Soltar Ctrl oculta indicador temporário")
+	panel.sketch_opacity_input.value = 95
+	await control(true)
+	if DisplayServer.get_name() != "headless":
+		var high: Image = await rendered()
+		check(same_color(viewport_pixel(high, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(Color(1, 0, 0, 0.95))), "Renderização com Ctrl preserva 95% configurado")
+	check(panel.sketch_override_readout.visible and "95%" in panel.sketch_override_readout.text, "Medidor preserva valor acima de 90%")
+	await capture("sketch-opacity/ctrl-95.png")
+	await control(false)
+	check(is_equal_approx(opacity_doc.active_layer().sketch_opacity, 0.95), "Soltar Ctrl mantém preferência em 95%")
 	print("RESULT SKETCH: %d checks, %d failures" % [checks, failures])
 	app.queue_free()
 	await process_frame

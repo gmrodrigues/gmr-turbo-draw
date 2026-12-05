@@ -208,3 +208,6 @@ Enquanto Ctrl estiver pressionado, todos os esboços do quadro aparecem temporar
 Pressionar/soltar Ctrl no meio de um gesto muda o destino a partir daquele ponto; cada trecho contínuo no mesmo canal gera um item de histórico. Esboços, preferências, exclusão e duplicação participam de desfazer/refazer. Duplicar um quadro copia os esboços independentemente; criar um quadro vazio não copia os pixels. O salvamento v3 preserva todos os canais e preferências. Ctrl temporário não é salvo. **PNG, sequência PNG e onion skin usam apenas o desenho final**; esboços aparecem na visualização conforme os controles.
 
 Validação automatizada e capturas em [esboços](docs/validation/SKETCHES.md).
+
+
+Abaixo dos controles de esboço, **Opacidade esboço %** ajusta a intensidade da referência da camada ativa (0–100%, padrão **25%**). Com Ctrl pressionado, a exibição usa **max(90%, valor configurado)**: 25% vira 90%, enquanto 95% permanece 95%. Soltar Ctrl restaura o valor normal. Isso não altera a tinta do esboço, a opacidade do pincel ou o desenho final. A preferência acompanha a camada ao salvar, duplicar e desfazer/refazer; projetos anteriores usam 25%. Um indicador mostra a opacidade efetiva enquanto Ctrl está pressionado. [Validação](docs/validation/SKETCH_OPACITY.md).

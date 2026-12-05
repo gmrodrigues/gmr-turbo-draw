@@ -149,7 +149,7 @@ func composite_tile(key: Vector2i, frame_id := -1, include_sketches := false, fo
 		# A sketch sits above its own layer and below the next layer.
 		# Its visibility is independent from the finished pixels below it.
 		if include_sketches and sketch_is_visible(layer, force_sketches) and layer.sketch_tiles.has(key):
-			result = _blend_tile(result, layer.sketch_tiles[key], 1.0)
+			result = _blend_tile(result, layer.sketch_tiles[key], maxf(0.9, layer.sketch_opacity) if force_sketches else layer.sketch_opacity)
 	return result
 
 func composite_image(frame_id := -1) -> Image:
@@ -162,7 +162,7 @@ func composite_image(frame_id := -1) -> Image:
 func _layer_snapshot() -> Dictionary:
 	var entries: Array = []
 	for layer in layers:
-		entries.append({"layer": layer, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible})
+		entries.append({"layer": layer, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible, "sketch_opacity": layer.sketch_opacity})
 	return {"entries": entries, "active": active_layer_id, "frame": active_frame()}
 
 func _restore_layers(snapshot: Dictionary) -> void:
@@ -174,6 +174,7 @@ func _restore_layers(snapshot: Dictionary) -> void:
 		layer.visible = entry.visible
 		layer.opacity = entry.opacity
 		layer.sketch_visible = entry.sketch_visible
+		layer.sketch_opacity = entry.sketch_opacity
 		frame.layers.append(layer)
 	frame.active_layer_id = snapshot.active
 	layers_changed.emit()
@@ -220,6 +221,15 @@ func set_sketch_visible(value: bool) -> void:
 	if active_layer().sketch_visible != value:
 		var before := _layer_snapshot()
 		active_layer().sketch_visible = value
+		_record_layers(before)
+
+func set_sketch_opacity(value: float) -> void:
+	if not is_finite(value):
+		return
+	value = clampf(value, 0, 1)
+	if not is_equal_approx(active_layer().sketch_opacity, value):
+		var before := _layer_snapshot()
+		active_layer().sketch_opacity = value
 		_record_layers(before)
 
 func set_all_sketches_visible(value: bool) -> void:
@@ -378,6 +388,7 @@ func add_frame(duplicate_pixels := false) -> Resource:
 		layer.visible = original.visible
 		layer.opacity = original.opacity
 		layer.sketch_visible = original.sketch_visible
+		layer.sketch_opacity = original.sketch_opacity
 		if duplicate_pixels:
 			for key in original.tiles:
 				layer.tiles[key] = original.tiles[key].duplicate()

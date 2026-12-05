@@ -1,0 +1,5 @@
+GODOT-COPYRIGHT.txt: OK
+GODOT-LICENSE.txt: OK
+LEIA-ME.txt: OK
+launch.sh: OK
+turbo-draw: OK
