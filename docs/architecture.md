@@ -63,3 +63,10 @@ A suíte de testes usa uma Window embutida em tamanho fixo, com a cena de produ�
 `Timeline` emite operações de edição; `Playback` calcula a exposição pelo relógio monotônico, FPS e durações, com avanço modular em loop. A seleção de edição permanece separada do quadro exibido. O editor interrompe a prévia antes de editar ou abrir fluxos de arquivo. `CanvasView` apresenta a composição do quadro exibido e mantém texturas separadas de onion skin coloridas pelo alfa dos vizinhos.
 
 `SequenceExport` produz PNGs e manifesto numa pasta temporária irmã. Confere os PNGs antes da publicação e só substitui pastas reconhecidas, mediante confirmação. Move o destino anterior para backup e tenta restaurá-lo se a publicação falhar; resíduos que não possam ser removidos são informados. A exportação é síncrona e não promete atomicidade perante queda de energia.
+
+
+## Esboços por camada/quadro
+
+Cada `DrawingLayer` mantém `sketch_tiles` e `sketch_visible`, além dos blocos finais; o documento mantém `show_all_sketches`. `Stroke` seleciona o dicionário do canal no início do trecho e registra canal, quadro e camada no histórico. A cópia de um quadro duplica as imagens dos dois canais e seu custo entra no orçamento do histórico.
+
+`CanvasView` acompanha Ctrl na entrada, encerra/reinicia o trecho ao trocar de canal e invalida a composição quando o override muda. Perder o foco encerra o gesto e remove o override. A composição visual inclui os esboços que passam pela regra individual/global/Ctrl; `composite_image`, exportação e onion skin continuam usando a composição final. O leitor v3 compartilha a validação dos blocos entre canais e mantém compatibilidade v1/v2. Checkboxes no `LayerPanel` usam operações do documento, sem transformar o override Ctrl em alteração persistente.

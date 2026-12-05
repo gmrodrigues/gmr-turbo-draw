@@ -115,7 +115,7 @@ func run() -> void:
 		if name.ends_with(".png"):
 			project_blocks[name] = reader.read_file(name)
 	reader.close()
-	check(metadata.version == 2 and metadata.frames.size() == 2, "Manifesto declara versão 2 e todos os quadros")
+	check(metadata.version == Store.VERSION and metadata.frames.size() == 2, "Manifesto declara versão atual e todos os quadros")
 	var legacy := valid_manifest()
 	legacy.layers[0].tiles = [{"x": 0, "y": 0, "file": "layers/1/0_0.png"}]
 	var legacy_image := Image.create(64, 64, false, Image.FORMAT_RGBA8)

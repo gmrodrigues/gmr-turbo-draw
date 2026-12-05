@@ -1,4 +1,4 @@
-# Projeto Turbo Draw `.tdraw`, versões 1 e 2
+# Projeto Turbo Draw `.tdraw`, versões 1, 2 e 3
 
 Um arquivo `.tdraw` é um ZIP padrão com manifesto JSON UTF-8 e imagens PNG de blocos. Não usa a desserialização de Resources ou scripts. A abertura nunca extrai caminhos para o sistema de arquivos; somente entradas declaradas e canônicas são lidas pelo ZIPReader.
 
@@ -63,7 +63,7 @@ Dimensões, conteúdo e metadados das camadas e seleção ativa são persistidos
 PNG importado é convertido para RGBA8, posicionado em (0,0) numa nova camada e recortado às dimensões atuais. PNG exportado é a composição visível nas dimensões da página, com alfa, sem o quadriculado, sem zoom e sem dados de camadas. Ambos são separados do formato editável.
 
 
-## Manifesto v2 (escrita atual)
+## Manifesto v2 (compatibilidade)
 
 A versão 2 mantém `format`, `width` e `height`, substituindo `layers`/`active_layer_id` da raiz por:
 
@@ -83,8 +83,17 @@ A versão 2 mantém `format`, `width` e `height`, substituindo `layers`/`active_
 
 A raiz contém também `version: 2`. A ordem do array determina a reprodução; IDs não determinam a ordem. Há de 1 a 240 quadros, cada um com 1 a 128 camadas; IDs de quadros são únicos e IDs de camadas são únicos no documento inteiro. Durações são inteiros de 1 a 600 exposições, FPS inteiro de 1 a 120 e loop booleano. Seleções ativas devem existir.
 
-Os blocos usam caminhos `frames/<frame_id>/layers/<layer_id>/<x>_<y>.png`; diretórios opcionais correspondentes são aceitos. Valem os mesmos limites totais de 16384 blocos, 256 MiB e manifesto de 4 MiB da v1, compartilhados por todos os quadros. A leitura v1 cria quadro 1 com duração 1, FPS 12 e loop ativo. A escrita produz apenas v2. Histórico, reprodução e onion skin continuam sendo estado de sessão.
+Os blocos usam caminhos `frames/<frame_id>/layers/<layer_id>/<x>_<y>.png`; diretórios opcionais correspondentes são aceitos. Valem os mesmos limites totais de 16384 blocos, 256 MiB e manifesto de 4 MiB da v1, compartilhados por todos os quadros. A leitura v1 cria quadro 1 com duração 1, FPS 12 e loop ativo. A leitura v2 preserva os quadros; a escrita atual produz v3. Histórico, reprodução e onion skin continuam sendo estado de sessão.
 
 ## Sequência PNG
 
 `sequence.json` tem `format: "gmr-turbo-draw-sequence"`, `version: 1`, `width`, `height`, `fps`, `loop` e um array ordenado `frames`. Cada item registra `file` (`frame_0001.png` em diante), `frame_id`, `duration_ticks` e `duration_seconds`. A duração normativa é `duration_ticks / fps`. PNGs têm composição RGBA nas dimensões do documento e excluem onion skin. Não é um projeto editável nem um contêiner de vídeo.
+
+
+## Manifesto v3 (escrita atual)
+
+A estrutura de quadros v2 é mantida. A raiz acrescenta `show_all_sketches` (booleano obrigatório) e cada camada acrescenta `sketch_visible` (booleano obrigatório) e `sketch_tiles` (array obrigatório, possivelmente vazio). Os itens de `sketch_tiles` têm os mesmos campos, dimensões, recorte e validação dos blocos finais, com caminho canônico `frames/<frame_id>/layers/<layer_id>/sketch/<x>_<y>.png`. Diretórios opcionais correspondentes são aceitos; outros conteúdos e duplicatas são recusados.
+
+A versão 3 evita que leitores antigos ignorem silenciosamente esboços. Projetos v1/v2 são lidos com canais de esboço vazios e preferências desativadas. O limite de 16384 blocos e 256 MiB é **compartilhado** por desenho final e esboços de todas as camadas/quadros. Esboços preservam cor e alfa RGBA8, usando o mesmo orçamento de histórico, que continua sendo estado de sessão.
+
+As preferências individual e global são persistidas e participam do histórico. O override transitório Ctrl pertence à visualização e não é serializado. Esboços são referências: não entram na composição usada para exportar PNG/sequência ou nas referências onion skin. A visualização intercala cada esboço acima de sua camada, independentemente da visibilidade/opacidade dos pixels finais dessa camada.

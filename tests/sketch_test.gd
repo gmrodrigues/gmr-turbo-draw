@@ -1,0 +1,247 @@
+extends "res://tests/m4_test.gd"
+
+func draft(document: Resource, point: Vector2, color := Color.RED, erase := false, pressure := 1.0, mode := 0) -> void:
+	var stroke := Stroke.new(document, point, color, 20, 1, erase, mode, true)
+	stroke.add_point(point, pressure, true)
+	stroke.finish()
+
+func sketch_pixel(layer: Resource, point: Vector2i) -> Color:
+	var key := Vector2i(point.x / 64, point.y / 64)
+	return layer.sketch_tiles[key].get_pixel(point.x % 64, point.y % 64) if layer.sketch_tiles.has(key) else Color.TRANSPARENT
+
+func composed(document: Resource, point: Vector2i, force := false) -> Color:
+	var tile: Image = document.composite_tile(Vector2i(point.x / 64, point.y / 64), -1, true, force)
+	return tile.get_pixel(point.x % 64, point.y % 64) if tile != null else Color.TRANSPARENT
+
+func control(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_CTRL
+	event.physical_keycode = KEY_CTRL
+	event.ctrl_pressed = pressed
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	await process_frame
+
+func sketches_equal(a: Resource, b: Resource) -> bool:
+	if not animation_equal(a, b) or a.show_all_sketches != b.show_all_sketches: return false
+	for f in range(a.frames.size()):
+		for l in range(a.frames[f].layers.size()):
+			var x: Resource = a.frames[f].layers[l]
+			var y: Resource = b.frames[f].layers[l]
+			if x.sketch_visible != y.sketch_visible or x.sketch_tiles.size() != y.sketch_tiles.size(): return false
+			for key in x.sketch_tiles:
+				if not y.sketch_tiles.has(key) or x.sketch_tiles[key].get_data() != y.sketch_tiles[key].get_data(): return false
+	return true
+
+func run() -> void:
+	Input.use_accumulated_input = false
+	await resize_window(Vector2i(1280, 800))
+	temp_dir = "user://sketch-tests-%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(temp_dir))
+	var document := fresh()
+	var bottom: Resource = document.active_layer()
+	check(bottom.sketch_tiles.is_empty() and not bottom.sketch_visible and not document.show_all_sketches, "Novo documento tem esboços vazios e ocultos")
+	draft(document, Vector2(40, 40))
+	check(document.get_pixel(Vector2i(40, 40)).a == 0 and sketch_pixel(bottom, Vector2i(40, 40)).r > 0.99, "Esboço mantém pixels finais intactos")
+	check(document.is_modified() and document.history_bytes > 0, "Esboço participa de alterações e orçamento do histórico")
+	check(composed(document, Vector2i(40, 40)).a == 0, "Esboço oculto não aparece normalmente")
+	check(composed(document, Vector2i(40, 40), true).r > 0.99, "Override mostra esboço oculto")
+	document.undo()
+	check(bottom.sketch_tiles.is_empty() and document.tiles.is_empty(), "Undo remove somente esboço")
+	document.redo()
+	check(sketch_pixel(bottom, Vector2i(40, 40)).r > 0.99, "Redo restaura esboço")
+	document.set_sketch_visible(true)
+	check(composed(document, Vector2i(40, 40)).r > 0.99, "Visibilidade individual mostra o esboço")
+	document.undo()
+	check(not bottom.sketch_visible, "Visibilidade individual tem undo")
+	document.redo()
+	paint(document, Vector2(40, 40), Vector2(40, 40), Color.BLUE, 20)
+	check(composed(document, Vector2i(40, 40)).r > 0.99, "Esboço é composto acima da própria camada")
+	var upper: Resource = document.add_layer()
+	paint(document, Vector2(40, 40), Vector2(40, 40), Color.GREEN, 20)
+	check(composed(document, Vector2i(40, 40)).g > 0.99, "Camada superior cobre esboço da inferior")
+	draft(document, Vector2(100, 40), Color.BLUE)
+	check(not upper.sketch_visible and composed(document, Vector2i(100, 40)).a == 0, "Preferência individual é independente por camada")
+	document.set_all_sketches_visible(true)
+	check(composed(document, Vector2i(100, 40)).b > 0.99 and not upper.sketch_visible, "Exibir todos sobrepõe preferências sem alterá-las")
+	document.undo()
+	check(not document.show_all_sketches and bottom.sketch_visible, "Undo global preserva preferências individuais")
+	document.set_layer_visible(false)
+	draft(document, Vector2(160, 40), Color.BLUE)
+	check(sketch_pixel(upper, Vector2i(160, 40)).b > 0.99 and composed(document, Vector2i(160, 40), true).b > 0.99, "Ctrl pode esboçar e mostrar esboço de camada final oculta")
+	draft(document, Vector2(160, 40), Color.BLACK, true)
+	check(sketch_pixel(upper, Vector2i(160, 40)).a == 0, "Borracha de esboço remove só o esboço")
+	document.undo()
+	check(sketch_pixel(upper, Vector2i(160, 40)).b > 0.99, "Undo da borracha restaura esboço")
+	var frame_id: int = document.active_frame_id
+	var copy: Resource = document.add_frame(true)
+	check(sketch_pixel(document.active_layer(), Vector2i(160, 40)).b > 0.99, "Duplicação copia esboços")
+	draft(document, Vector2(160, 40), Color.RED)
+	check(sketch_pixel(upper, Vector2i(160, 40)).b > 0.99, "Pixels de esboço duplicados são independentes")
+	document.select_frame(frame_id)
+	document.undo()
+	check(sketch_pixel(upper, Vector2i(160, 40)).b > 0.99 and sketch_pixel(copy.layers[1], Vector2i(160, 40)).b > 0.99, "Undo mantém quadro e canal alvo mesmo após seleção")
+	document.redo()
+	document.select_frame(copy.id)
+	document.delete_layer()
+	document.undo()
+	check(sketch_pixel(document.active_layer(), Vector2i(160, 40)).r > 0.99, "Excluir/restaurar camada conserva esboço")
+	document.delete_frame()
+	document.undo()
+	check(sketch_pixel(document.active_layer(), Vector2i(160, 40)).r > 0.99, "Excluir/restaurar quadro conserva esboço")
+	document.add_frame()
+	check(document.active_layer().sketch_tiles.is_empty(), "Quadro vazio não herda pixels de esboço")
+	document.select_frame(copy.id)
+	document.set_all_sketches_visible(true)
+	var project := temp_dir.path_join("drafts.tdraw")
+	check(Store.save_project(document, project).is_empty(), "Projeto salva esboços de vários quadros/camadas")
+	var loaded := Store.read_project(project)
+	check(not loaded.has("error") and sketches_equal(document, loaded.document), "Reabertura preserva esboços e preferências byte a byte")
+	var reader := ZIPReader.new()
+	reader.open(project)
+	var metadata: Dictionary = JSON.parse_string(reader.read_file("manifest.json").get_string_from_utf8())
+	var blocks := {}
+	for name in reader.get_files():
+		if name.ends_with(".png"): blocks[name] = reader.read_file(name)
+	reader.close()
+	check(metadata.version == 3, "Escrita declara versão 3 para evitar perda em leitores antigos")
+	var invalid := metadata.duplicate(true)
+	invalid.frames[0].layers[0].sketch_visible = "sim"
+	var broken := temp_dir.path_join("broken.tdraw")
+	archive(broken, invalid, blocks)
+	check(Store.read_project(broken).has("error"), "Recusa visibilidade de esboço inválida")
+	invalid = metadata.duplicate(true)
+	invalid.frames[0].layers[0].sketch_tiles[0].file = "../outside.png"
+	archive(broken, invalid, blocks)
+	check(Store.read_project(broken).has("error"), "Recusa caminho de esboço fora do formato")
+	invalid = metadata.duplicate(true)
+	invalid.show_all_sketches = 1
+	archive(broken, invalid, blocks)
+	check(Store.read_project(broken).has("error"), "Recusa preferência global inválida")
+	var old := {"format": Store.FORMAT, "version": 2, "width": 70, "height": 71, "fps": 12, "loop": true, "active_frame_id": 1,
+		"frames": [{"id": 1, "duration_ticks": 1, "active_layer_id": 1, "layers": valid_manifest().layers}]}
+	archive(broken, old)
+	var legacy := Store.read_project(broken)
+	check(not legacy.has("error") and legacy.document.active_layer().sketch_tiles.is_empty(), "Projeto v2 abre com canal de esboço vazio")
+	archive(broken, valid_manifest())
+	check(not Store.read_project(broken).has("error"), "Projeto v1 continua abrindo")
+	var png := temp_dir.path_join("clean.png")
+	check(Images.export_png(document, png).is_empty(), "PNG exporta mesmo com todos os esboços visíveis")
+	check(Image.load_from_file(png).get_data() == document.composite_image().get_data() and Image.load_from_file(png).get_pixel(160, 40).a == 0, "PNG não inclui esboços")
+	var exported := Sequence.export_sequence(document, temp_dir.path_join("sequence"))
+	check(not exported.has("error"), "Sequência exporta projetos com esboços")
+	var no_drafts := true
+	for index in range(document.frames.size()):
+		var image := Image.load_from_file(temp_dir.path_join("sequence/frame_%04d.png" % (index + 1)))
+		no_drafts = no_drafts and image.get_data() == document.composite_image(document.frames[index].id).get_data()
+	check(no_drafts, "Sequência inteira contém apenas desenhos finais")
+	var pressure_doc := fresh()
+	draft(pressure_doc, Vector2(40, 40), Color.BLACK, false, 0.2, 2)
+	check(absf(sketch_pixel(pressure_doc.active_layer(), Vector2i(40, 40)).a - 0.2) < 0.01, "Esboço preserva pressão na opacidade")
+	draft(pressure_doc, Vector2(100, 40), Color.BLACK, false, 0.2, 1)
+	check(sketch_pixel(pressure_doc.active_layer(), Vector2i(100, 47)).a == 0, "Esboço preserva pressão no tamanho")
+	var bounded := fresh(8192, 8192)
+	var shared := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	shared.fill(Color.RED)
+	for index in range(8193):
+		var key := Vector2i(index % 128, index / 128)
+		bounded.active_layer().sketch_tiles[key] = shared
+		if index < 8192: bounded.tiles[key] = shared
+	check(not Store.save_project(bounded, temp_dir.path_join("too-many.tdraw")).is_empty(), "Limite total de blocos inclui canal final e esboço")
+	check(not FileAccess.file_exists(temp_dir.path_join("too-many.tdraw")), "Excesso de blocos não publica arquivo parcial")
+	var borderline := fresh(70, 71)
+	draft(borderline, Vector2(69, 70), Color.RED)
+	var edge_project := temp_dir.path_join("edge.tdraw")
+	check(Store.save_project(borderline, edge_project).is_empty() and not Store.read_project(edge_project).has("error"), "Esboço nas bordas preserva recorte e PNGs parciais")
+	app = load("res://scenes/main.tscn").instantiate()
+	stage.add_child(app)
+	await process_frame
+	var ui_doc := fresh()
+	app.install_document(ui_doc, "")
+	await process_frame
+	var panel = app.layer_panel
+	check(panel.sketch_input.get_index() == panel.visible_input.get_index() + 1 and panel.all_sketches_input.get_index() == panel.visible_input.get_index() + 2, "Checkboxes estão imediatamente abaixo de Camada visível")
+	await control(true)
+	gesture(Vector2(20, 40), Vector2(80, 40))
+	await process_frame
+	check(ui_doc.tiles.is_empty() and sketch_pixel(ui_doc.active_layer(), Vector2i(50, 40)).a > 0.99, "Ctrl e ponteiro reais desenham no esboço")
+	check(app.canvas.ctrl_held and not ui_doc.show_all_sketches and not ui_doc.active_layer().sketch_visible, "Ctrl é override temporário, não altera checkboxes")
+	await control(false)
+	check(not app.canvas.ctrl_held and app.canvas.textures.is_empty(), "Soltar Ctrl oculta esboços e limpa texturas temporárias")
+	panel.sketch_input.button_pressed = true
+	await process_frame
+	check(ui_doc.active_layer().sketch_visible, "Checkbox individual altera camada ativa")
+	panel.sketch_input.button_pressed = false
+	panel.all_sketches_input.button_pressed = true
+	await process_frame
+	check(ui_doc.show_all_sketches, "Checkbox global ativa todos os esboços")
+	panel.all_sketches_input.button_pressed = false
+	gesture(Vector2(20, 90), Vector2(80, 90))
+	check(ui_doc.get_pixel(Vector2i(50, 90)).a > 0.99 and sketch_pixel(ui_doc.active_layer(), Vector2i(50, 90)).a == 0, "Sem Ctrl desenha somente pixels finais")
+	await control(true)
+	app.select_tool(true)
+	gesture(Vector2(20, 40), Vector2(80, 40))
+	check(sketch_pixel(ui_doc.active_layer(), Vector2i(50, 40)).a == 0 and ui_doc.get_pixel(Vector2i(50, 90)).a > 0.99, "Ctrl com borracha preserva desenho final")
+	await control(false)
+	app.undo()
+	app.select_tool(false)
+	# Change destination without releasing the pen.
+	mouse_event(point_on_canvas(Vector2(20, 115)), MOUSE_BUTTON_LEFT)
+	motion(Vector2(60, 115))
+	await control(true)
+	motion(Vector2(120, 115))
+	await control(false)
+	motion(Vector2(200, 115))
+	mouse_event(point_on_canvas(Vector2(200, 115)), MOUSE_BUTTON_LEFT, false)
+	check(ui_doc.get_pixel(Vector2i(90, 115)).a == 0 and sketch_pixel(ui_doc.active_layer(), Vector2i(90, 115)).a > 0.99, "Pressionar Ctrl durante traço muda destino sem pintar original")
+	check(ui_doc.get_pixel(Vector2i(170, 115)).a > 0.99 and sketch_pixel(ui_doc.active_layer(), Vector2i(170, 115)).a == 0, "Soltar Ctrl durante traço volta ao desenho final")
+	await control(true)
+	app.canvas.notification(Control.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not app.canvas.ctrl_held and app.canvas.stroke == null, "Perda de foco remove override Ctrl e encerra gesto")
+	ui_doc.set_layer_visible(false)
+	await control(true)
+	gesture(Vector2(170, 30), Vector2(200, 30))
+	check(sketch_pixel(ui_doc.active_layer(), Vector2i(180, 30)).a > 0.99, "Entrada Ctrl pode esboçar camada final oculta")
+	await control(false)
+	var first_layer: Resource = ui_doc.active_layer()
+	ui_doc.add_layer()
+	await control(true)
+	gesture(Vector2(170, 60), Vector2(200, 60))
+	await control(false)
+	check(sketch_pixel(ui_doc.active_layer(), Vector2i(180, 60)).a > 0.99 and sketch_pixel(first_layer, Vector2i(180, 60)).a == 0, "Entrada Ctrl respeita camada ativa")
+	ui_doc.add_frame()
+	await control(true)
+	gesture(Vector2(170, 90), Vector2(200, 90))
+	await control(false)
+	check(sketch_pixel(ui_doc.active_layer(), Vector2i(180, 90)).a > 0.99 and sketch_pixel(ui_doc.frames[0].layers[1], Vector2i(180, 90)).a == 0, "Entrada Ctrl respeita quadro ativo")
+	# Colored references used to inspect actual renderer and visibility transitions.
+	var visual := fresh()
+	draft(visual, Vector2(40, 40), Color.RED)
+	visual.add_layer()
+	draft(visual, Vector2(100, 40), Color.BLUE)
+	app.install_document(visual, "")
+	await process_frame
+	await control(true)
+	if DisplayServer.get_name() != "headless":
+		var shown: Image = await rendered()
+		check(viewport_pixel(shown, Vector2(40, 40)).r > 0.9 and viewport_pixel(shown, Vector2(100, 40)).b > 0.9, "Ctrl renderiza esboços de todas as camadas")
+	await capture("sketches/ctrl-all.png")
+	await control(false)
+	if DisplayServer.get_name() != "headless":
+		var hidden: Image = await rendered()
+		check(not same_color(viewport_pixel(hidden, Vector2(40, 40)), Color.RED) and not same_color(viewport_pixel(hidden, Vector2(100, 40)), Color.BLUE), "Soltar Ctrl restaura ocultação na imagem renderizada")
+	panel.sketch_input.button_pressed = true
+	await process_frame
+	if DisplayServer.get_name() != "headless":
+		var individual: Image = await rendered()
+		check(not same_color(viewport_pixel(individual, Vector2(40, 40)), Color.RED) and viewport_pixel(individual, Vector2(100, 40)).b > 0.9, "Checkbox individual renderiza apenas esboço da camada escolhida")
+	await capture("sketches/individual.png")
+	panel.all_sketches_input.button_pressed = true
+	await capture("sketches/all.png")
+	await resize_window(Vector2i(960, 640))
+	check(app.canvas.size.x >= 480 and app.canvas.size.y >= 400, "Controles preservam área útil na janela mínima")
+	await capture("sketches/minimum.png")
+	print("RESULT SKETCH: %d checks, %d failures" % [checks, failures])
+	app.queue_free()
+	await process_frame
+	quit(0 if failures == 0 else 1)

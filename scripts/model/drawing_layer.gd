@@ -5,6 +5,8 @@ var name := "Camada 1"
 var visible := true
 var opacity := 1.0
 var tiles: Dictionary = {}
+var sketch_tiles: Dictionary = {}
+var sketch_visible := false
 
 func _init(identifier := 1, title := "Camada 1") -> void:
 	id = identifier

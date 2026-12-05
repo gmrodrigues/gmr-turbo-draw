@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Viewport do teste tem 1280×800
+PASS Runtime exportado sem editor
+PASS Entrada de ponteiro desenha no pacote
+PASS Traço gera histórico no pacote
+PASS Ctrl desenha em esboço separado no pacote
+PASS Soltar Ctrl restaura visibilidade no pacote
+PASS Timeline duplica quadro no pacote
+PASS Pacote salva projeto editável
+PASS Pacote reabre projeto editável
+PASS Reabertura conserva pixels, quadros e duração
+PASS Pacote reabre esboços e preferência de visibilidade
+PASS Relógio real reproduz animação no pacote
+PASS Parar prévia restaura edição
+PASS Pacote exporta sequência PNG
+PASS PNG exportado conserva dimensões e desenho
+PASS Sequência do pacote exclui esboço visível
+RESULT PACKAGE: 16 checks, 0 failures

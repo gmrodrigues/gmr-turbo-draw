@@ -64,6 +64,26 @@ func run() -> void:
 	await get_tree().process_frame
 	check(document.get_pixel(Vector2i(90, 64)).a > 0.9, "Entrada de ponteiro desenha no pacote")
 	check(document.undo_stack.size() == 1, "Traço gera histórico no pacote")
+	var control := InputEventKey.new()
+	control.keycode = KEY_CTRL
+	control.physical_keycode = KEY_CTRL
+	control.ctrl_pressed = true
+	control.pressed = true
+	Input.parse_input_event(control)
+	var sketch_start: Vector2 = app.canvas.global_position + app.canvas.offset + Vector2(32, 100) * app.canvas.zoom
+	var sketch_end: Vector2 = app.canvas.global_position + app.canvas.offset + Vector2(160, 100) * app.canvas.zoom
+	pointer(true, true, sketch_start)
+	pointer(false, true, sketch_end, 0.8)
+	pointer(true, false, sketch_end)
+	control = control.duplicate()
+	control.ctrl_pressed = false
+	control.pressed = false
+	Input.parse_input_event(control)
+	await get_tree().process_frame
+	var sketch_key := Vector2i(1, 1)
+	check(document.get_pixel(Vector2i(90, 100)).a == 0 and document.active_layer().sketch_tiles.has(sketch_key), "Ctrl desenha em esboço separado no pacote")
+	check(not app.canvas.ctrl_held and not document.show_all_sketches, "Soltar Ctrl restaura visibilidade no pacote")
+	app.layer_panel.sketch_input.button_pressed = true
 	app.timeline.duplicate_button.pressed.emit()
 	await get_tree().process_frame
 	check(document.frames.size() == 2, "Timeline duplica quadro no pacote")
@@ -74,6 +94,7 @@ func run() -> void:
 	check(app.files.open_from(path), "Pacote reabre projeto editável")
 	document = app.canvas.document
 	check(document.frames.size() == 2 and document.active_frame().duration_ticks == 2 and document.get_pixel(Vector2i(90, 64)).a > 0.9, "Reabertura conserva pixels, quadros e duração")
+	check(document.active_layer().sketch_visible and document.active_layer().sketch_tiles.has(Vector2i(1, 1)), "Pacote reabre esboços e preferência de visibilidade")
 	document.select_frame(document.frames[0].id)
 	app.playback.frame_shown.connect(func(_identifier): events.frames += 1)
 	app.toggle_preview()
@@ -88,6 +109,7 @@ func run() -> void:
 	check(not exported.has("error"), "Pacote exporta sequência PNG")
 	var first := Image.load_from_file(sequence_path.path_join("frame_0001.png"))
 	check(first != null and first.get_size() == document.dimensions and first.get_pixel(90, 64).a > 0.9, "PNG exportado conserva dimensões e desenho")
+	check(first.get_pixel(90, 100).a == 0, "Sequência do pacote exclui esboço visível")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		var capture := OS.get_environment("TURBO_DRAW_SMOKE_CAPTURE")

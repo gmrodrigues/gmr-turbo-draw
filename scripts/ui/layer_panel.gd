@@ -5,6 +5,8 @@ var document: Resource
 var listing: ItemList
 var name_input: LineEdit
 var visible_input: CheckBox
+var sketch_input: CheckBox
+var all_sketches_input: CheckBox
 var opacity_input: SpinBox
 var add_button: Button
 var delete_button: Button
@@ -51,6 +53,20 @@ func _ready() -> void:
 		if not updating:
 			_operate(func(): document.set_layer_visible(value)))
 	add_child(visible_input)
+	sketch_input = CheckBox.new()
+	sketch_input.text = "Exibir esboço da camada"
+	sketch_input.add_theme_font_size_override("font_size", 13)
+	sketch_input.toggled.connect(func(value: bool):
+		if not updating:
+			_operate(func(): document.set_sketch_visible(value)))
+	add_child(sketch_input)
+	all_sketches_input = CheckBox.new()
+	all_sketches_input.text = "Exibir todos os esboços"
+	all_sketches_input.add_theme_font_size_override("font_size", 13)
+	all_sketches_input.toggled.connect(func(value: bool):
+		if not updating:
+			_operate(func(): document.set_all_sketches_visible(value)))
+	add_child(all_sketches_input)
 	var opacity_row := HBoxContainer.new()
 	add_child(opacity_row)
 	var caption := Label.new()
@@ -106,7 +122,7 @@ func refresh() -> void:
 		return
 	updating = true
 	listing.clear()
-	for control in [name_input, visible_input, opacity_input]:
+	for control in [name_input, visible_input, sketch_input, all_sketches_input, opacity_input]:
 		if control is LineEdit:
 			control.editable = document != null
 		elif control is SpinBox:
@@ -127,16 +143,18 @@ func refresh() -> void:
 		var layer: Resource = document.active_layer()
 		name_input.text = layer.name
 		visible_input.button_pressed = layer.visible
+		sketch_input.button_pressed = layer.sketch_visible
+		all_sketches_input.button_pressed = document.show_all_sketches
 		opacity_input.value = layer.opacity * 100
 		var position: int = document.layers.find(layer)
 		up_button.disabled = position == document.layers.size() - 1
 		down_button.disabled = position == 0
-		hint.text = "Camada oculta: desenho bloqueado." if not layer.visible else ""
+		hint.text = "Camada oculta: desenho final bloqueado. Ctrl esboça." if not layer.visible else ""
 	else:
 		name_input.text = ""
 		hint.text = "Crie ou abra um documento."
 	if not editing_enabled:
-		for control in [add_button, delete_button, up_button, down_button, visible_input]:
+		for control in [add_button, delete_button, up_button, down_button, visible_input, sketch_input, all_sketches_input]:
 			control.disabled = true
 		name_input.editable = false
 		opacity_input.editable = false

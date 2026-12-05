@@ -3,7 +3,7 @@ extends RefCounted
 const Document = preload("res://scripts/model/drawing_document.gd")
 const Layer = preload("res://scripts/model/drawing_layer.gd")
 const FORMAT := "gmr-turbo-draw"
-const VERSION := 2
+const VERSION := 3
 const MAX_ARCHIVE_BYTES := 256 * 1024 * 1024
 const MAX_MANIFEST_BYTES := 4 * 1024 * 1024
 const MAX_TILES := 16384
@@ -50,7 +50,7 @@ static func _zip_entries(path: String) -> Dictionary:
 	var count := tail.decode_u16(end + 10)
 	var size := tail.decode_u32(end + 12)
 	var offset := tail.decode_u32(end + 16)
-	if count < 1 or count > MAX_TILES + Document.MAX_FRAMES * (Document.MAX_LAYERS + 2) + 2 or tail.decode_u16(end + 8) != count or size > 8 * 1024 * 1024 or offset + size > length - tail.size() + end:
+	if count < 1 or count > MAX_TILES + Document.MAX_FRAMES * (Document.MAX_LAYERS * 2 + 2) + 2 or tail.decode_u16(end + 8) != count or size > 8 * 1024 * 1024 or offset + size > length - tail.size() + end:
 		return _failure("Estrutura ou limites do projeto inválidos.")
 	file.seek(offset)
 	var central := file.get_buffer(size)
@@ -99,7 +99,7 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 	if parser.parse(reader.read_file("manifest.json").get_string_from_utf8()) != OK or not parser.data is Dictionary:
 		return _failure("Manifesto JSON inválido.")
 	var data: Dictionary = parser.data
-	if data.get("format") != FORMAT or not _integer(data.get("version")) or (data.version != 1 and data.version != VERSION):
+	if data.get("format") != FORMAT or not _integer(data.get("version")) or (data.version != 1 and data.version != 2 and data.version != VERSION):
 		return _failure("Formato ou versão de projeto não suportado.")
 	if not _integer(data.get("width")) or not _integer(data.get("height")) or data.width < 1 or data.height < 1 or data.width > Document.MAX_DIMENSION or data.height > Document.MAX_DIMENSION:
 		return _failure("Dimensões do projeto inválidas.")
@@ -123,6 +123,10 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 	document.frames.clear()
 	document.fps = fps
 	document.loop = loop
+	if data.version >= 3:
+		if not data.get("show_all_sketches") is bool:
+			return _failure("Visibilidade global dos esboços inválida.")
+		document.show_all_sketches = data.show_all_sketches
 	var expected: Dictionary = {"manifest.json": true}
 	var frame_ids: Dictionary = {}
 	var layer_ids: Dictionary = {}
@@ -135,7 +139,7 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 		var frame := Document.Frame.new(int(spec.id))
 		frame.duration_ticks = int(spec.duration_ticks)
 		var prefix := "" if data.version == 1 else "frames/%d/" % frame.id
-		var error := _read_layers(spec, frame, document, reader, entries, expected, layer_ids, totals, prefix)
+		var error := _read_layers(spec, frame, document, reader, entries, expected, layer_ids, totals, prefix, int(data.version))
 		if not error.is_empty():
 			return _failure(error)
 		frame_ids[frame.id] = true
@@ -146,7 +150,7 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 	document.active_frame_id = active
 	return {"document": document}
 
-static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Resource, reader: ZIPReader, entries: Dictionary, expected: Dictionary, ids: Dictionary, totals: Dictionary, prefix: String) -> String:
+static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Resource, reader: ZIPReader, entries: Dictionary, expected: Dictionary, ids: Dictionary, totals: Dictionary, prefix: String, version: int) -> String:
 	if not frame_spec.get("layers") is Array or frame_spec.layers.is_empty() or frame_spec.layers.size() > Document.MAX_LAYERS:
 		return "Quantidade de camadas inválida."
 	var local_ids: Dictionary = {}
@@ -163,38 +167,53 @@ static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Reso
 		ids[layer.id] = true
 		local_ids[layer.id] = true
 		document.next_layer_id = maxi(document.next_layer_id, layer.id + 1)
-		for tile in spec.tiles:
-			totals.tiles += 1
-			if totals.tiles > MAX_TILES or not tile is Dictionary or not _integer(tile.get("x")) or not _integer(tile.get("y")):
-				return "Blocos inválidos ou acima do limite de 16384."
-			if tile.x < 0 or tile.y < 0 or tile.x >= ceili(float(document.dimensions.x) / Document.TILE_SIZE) or tile.y >= ceili(float(document.dimensions.y) / Document.TILE_SIZE):
-				return "Bloco fora das dimensões do documento."
-			var key := Vector2i(int(tile.x), int(tile.y))
-			var name := prefix + "layers/%d/%d_%d.png" % [layer.id, key.x, key.y]
-			if tile.get("file") != name or not entries.has(name) or expected.has(name):
-				return "Caminho de bloco ausente, duplicado ou inválido."
-			expected[name] = true
-			var directories := ["layers/", "layers/%d/" % layer.id] if prefix.is_empty() else ["frames/", prefix, prefix + "layers/", prefix + "layers/%d/" % layer.id]
-			for directory in directories:
-				if entries.has(directory):
-					expected[directory] = true
-			var bytes := reader.read_file(name)
-			if bytes.size() != entries[name] or png_dimensions(bytes) != Vector2i(Document.TILE_SIZE, Document.TILE_SIZE):
-				return "PNG de bloco inválido."
-			var image := Image.new()
-			if image.load_png_from_buffer(bytes) != OK:
-				return "Falha ao decodificar um bloco PNG."
-			image.convert(Image.FORMAT_RGBA8)
-			for y in range(Document.TILE_SIZE):
-				for x in range(Document.TILE_SIZE):
-					if not document.contains_pixel(key * Document.TILE_SIZE + Vector2i(x, y)) and image.get_pixel(x, y).a != 0:
-						return "Bloco contém pixels fora da página."
-			if not image.is_invisible():
-				layer.tiles[key] = image
+		var base := prefix + "layers/%d/" % layer.id
+		var error := _read_tiles(spec.tiles, layer.tiles, document, reader, entries, expected, totals, base)
+		if not error.is_empty():
+			return error
+		if version >= 3:
+			if not spec.get("sketch_visible") is bool or not spec.get("sketch_tiles") is Array:
+				return "Metadados de esboço inválidos."
+			layer.sketch_visible = spec.sketch_visible
+			error = _read_tiles(spec.sketch_tiles, layer.sketch_tiles, document, reader, entries, expected, totals, base + "sketch/")
+			if not error.is_empty():
+				return error
 		frame.layers.append(layer)
 	if not _integer(frame_spec.get("active_layer_id")) or frame_spec.active_layer_id < 1 or frame_spec.active_layer_id > 2147483647 or not local_ids.has(int(frame_spec.active_layer_id)):
 		return "Camada ativa inválida."
 	frame.active_layer_id = int(frame_spec.active_layer_id)
+	return ""
+
+static func _read_tiles(specifications: Array, target: Dictionary, document: Resource, reader: ZIPReader, entries: Dictionary, expected: Dictionary, totals: Dictionary, prefix: String) -> String:
+	for tile in specifications:
+		totals.tiles += 1
+		if totals.tiles > MAX_TILES or not tile is Dictionary or not _integer(tile.get("x")) or not _integer(tile.get("y")):
+			return "Blocos inválidos ou acima do limite de 16384."
+		if tile.x < 0 or tile.y < 0 or tile.x >= ceili(float(document.dimensions.x) / Document.TILE_SIZE) or tile.y >= ceili(float(document.dimensions.y) / Document.TILE_SIZE):
+			return "Bloco fora das dimensões do documento."
+		var key := Vector2i(int(tile.x), int(tile.y))
+		var name := prefix + "%d_%d.png" % [key.x, key.y]
+		if tile.get("file") != name or not entries.has(name) or expected.has(name):
+			return "Caminho de bloco ausente, duplicado ou inválido."
+		expected[name] = true
+		var directory := name.get_base_dir()
+		while not directory.is_empty():
+			if entries.has(directory + "/"):
+				expected[directory + "/"] = true
+			directory = directory.get_base_dir()
+		var bytes := reader.read_file(name)
+		if bytes.size() != entries[name] or png_dimensions(bytes) != Vector2i(Document.TILE_SIZE, Document.TILE_SIZE):
+			return "PNG de bloco inválido."
+		var image := Image.new()
+		if image.load_png_from_buffer(bytes) != OK:
+			return "Falha ao decodificar um bloco PNG."
+		image.convert(Image.FORMAT_RGBA8)
+		for y in range(Document.TILE_SIZE):
+			for x in range(Document.TILE_SIZE):
+				if not document.contains_pixel(key * Document.TILE_SIZE + Vector2i(x, y)) and image.get_pixel(x, y).a != 0:
+					return "Bloco contém pixels fora da página."
+		if not image.is_invisible():
+			target[key] = image
 	return ""
 
 static func temporary_path(path: String) -> String:
@@ -212,15 +231,18 @@ static func save_project(document: Resource, path: String) -> String:
 	if path.is_empty():
 		return "Escolha um caminho para salvar."
 	var data := {"format": FORMAT, "version": VERSION, "width": document.dimensions.x, "height": document.dimensions.y,
-		"active_frame_id": document.active_frame_id, "fps": document.fps, "loop": document.loop, "frames": []}
+		"active_frame_id": document.active_frame_id, "fps": document.fps, "loop": document.loop, "show_all_sketches": document.show_all_sketches, "frames": []}
 	var count := 0
 	for frame in document.frames:
 		var frame_spec := {"id": frame.id, "duration_ticks": frame.duration_ticks, "active_layer_id": frame.active_layer_id, "layers": []}
 		for layer in frame.layers:
-			var spec := {"id": layer.id, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "tiles": []}
+			var spec := {"id": layer.id, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible, "tiles": [], "sketch_tiles": []}
 			for key in layer.tiles:
 				count += 1
 				spec.tiles.append({"x": key.x, "y": key.y, "file": "frames/%d/layers/%d/%d_%d.png" % [frame.id, layer.id, key.x, key.y]})
+			for key in layer.sketch_tiles:
+				count += 1
+				spec.sketch_tiles.append({"x": key.x, "y": key.y, "file": "frames/%d/layers/%d/sketch/%d_%d.png" % [frame.id, layer.id, key.x, key.y]})
 			frame_spec.layers.append(spec)
 		data.frames.append(frame_spec)
 	if count > MAX_TILES:
@@ -236,6 +258,12 @@ static func save_project(document: Resource, path: String) -> String:
 				break
 			for key in layer.tiles:
 				error = _put(writer, "frames/%d/layers/%d/%d_%d.png" % [frame.id, layer.id, key.x, key.y], layer.tiles[key].save_png_to_buffer())
+				if error != OK:
+					break
+			if error != OK:
+				break
+			for key in layer.sketch_tiles:
+				error = _put(writer, "frames/%d/layers/%d/sketch/%d_%d.png" % [frame.id, layer.id, key.x, key.y], layer.sketch_tiles[key].save_png_to_buffer())
 				if error != OK:
 					break
 	var closing := writer.close()

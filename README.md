@@ -174,7 +174,7 @@ A timeline inferior mostra os quadros na ordem de reprodução. Clique no quadro
 
 **Onion** mostra o quadro anterior em vermelho e o próximo em azul, com opacidade ajustável. Nas extremidades há somente o vizinho existente; não há retorno circular. A prévia esconde essas referências. Elas não alteram pixels e não aparecem em PNGs ou sequências exportadas.
 
-Salvar grava todos os quadros, suas camadas, ordem, durações, FPS e loop em `.tdraw` v2. Projetos v1 abrem como um único quadro e passam a v2 ao salvar. São permitidos até 240 quadros, com 128 camadas por quadro e os limites totais de pixels/arquivo descritos no [formato](docs/project-format.md).
+Salvar grava todos os quadros, suas camadas, ordem, durações, FPS, loop e esboços em `.tdraw` v3. Projetos v1 abrem como um único quadro; v1 e v2 passam a v3 ao salvar. São permitidos até 240 quadros, com 128 camadas por quadro e os limites totais de pixels/arquivo descritos no [formato](docs/project-format.md).
 
 ### Exportar sequência
 
@@ -192,3 +192,19 @@ O alvo inicial é Linux x86_64/kernel ≥ 5.15/glibc ≥ 2.28, OpenGL 3.3 e jane
 As [medições M5](docs/validation/m5/performance.md) registram cinco cenários, tempos de traço, apresentação, troca de quadros, save/load e pico RSS. Traços ficaram dentro da meta local; muitas camadas semitransparentes e muitos blocos aumentam o custo de composição e arquivos. DRAW-18 e DRAW-19 registram esses gargalos com prioridade alta. Os limites de arquivo não são garantia de fluidez.
 
 O [registro M5](docs/validation/M5.md) separa testes do pacote, evidência histórica da Wacom e a nova validação física pendente. Para o teste físico, execute o pacote com `-- --pen-test`; o diagnóstico é local e a execução comum não registra eventos.
+
+
+## Esboço por camada e quadro
+
+Segure **Ctrl enquanto desenha** para pintar no esboço separado da camada ativa. Ctrl com a borracha apaga apenas esse esboço. Cor, tamanho, opacidade e pressão funcionam como no desenho normal. É possível esboçar mesmo quando a camada final está oculta.
+
+Logo abaixo de **Camada visível**:
+
+- **Exibir esboço da camada** mantém visível o esboço daquela camada.
+- **Exibir todos os esboços** mostra os esboços de todas as camadas do quadro exibido, em todos os quadros ao navegar/reproduzir.
+
+Enquanto Ctrl estiver pressionado, todos os esboços do quadro aparecem temporariamente, mesmo com os checkboxes desmarcados. Soltar Ctrl restaura as preferências; perder o foco da janela também remove esse estado temporário. Cada esboço fica acima de sua camada e abaixo da próxima na pilha, com visibilidade independente dos pixels finais. Os esboços começam ocultos.
+
+Pressionar/soltar Ctrl no meio de um gesto muda o destino a partir daquele ponto; cada trecho contínuo no mesmo canal gera um item de histórico. Esboços, preferências, exclusão e duplicação participam de desfazer/refazer. Duplicar um quadro copia os esboços independentemente; criar um quadro vazio não copia os pixels. O salvamento v3 preserva todos os canais e preferências. Ctrl temporário não é salvo. **PNG, sequência PNG e onion skin usam apenas o desenho final**; esboços aparecem na visualização conforme os controles.
+
+Validação automatizada e capturas em [esboços](docs/validation/SKETCHES.md).

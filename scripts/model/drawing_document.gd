@@ -20,6 +20,7 @@ var active_frame_id := 1
 var next_frame_id := 2
 var fps := 12
 var loop := true
+var show_all_sketches := false
 var layers: Array[Resource]:
 	get:
 		return active_frame().layers
@@ -113,30 +114,42 @@ func get_pixel(point: Vector2i, frame_id := -1) -> Color:
 			result = result.blend(color)
 	return result
 
-func composite_keys(frame_id := -1) -> Array:
+func sketch_is_visible(layer: Resource, force := false) -> bool:
+	return force or show_all_sketches or layer.sketch_visible
+
+func composite_keys(frame_id := -1, include_sketches := false, force_sketches := false) -> Array:
 	var keys: Dictionary = {}
 	for layer in _frame_layers(frame_id):
 		if layer.visible and layer.opacity > 0:
 			for key in layer.tiles:
 				keys[key] = true
+		if include_sketches and sketch_is_visible(layer, force_sketches):
+			for key in layer.sketch_tiles:
+				keys[key] = true
 	return keys.keys()
 
-func composite_tile(key: Vector2i, frame_id := -1) -> Image:
+func _blend_tile(result: Image, source: Image, opacity: float) -> Image:
+	if result == null:
+		result = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
+	if opacity < 1:
+		source = source.duplicate()
+		for y in range(TILE_SIZE):
+			for x in range(TILE_SIZE):
+				var color := source.get_pixel(x, y)
+				color.a *= opacity
+				source.set_pixel(x, y, color)
+	result.blend_rect(source, Rect2i(0, 0, TILE_SIZE, TILE_SIZE), Vector2i.ZERO)
+	return result
+
+func composite_tile(key: Vector2i, frame_id := -1, include_sketches := false, force_sketches := false) -> Image:
 	var result: Image
 	for layer in _frame_layers(frame_id):
-		if not layer.visible or layer.opacity <= 0 or not layer.tiles.has(key):
-			continue
-		if result == null:
-			result = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
-		var source: Image = layer.tiles[key]
-		if layer.opacity < 1:
-			source = source.duplicate()
-			for y in range(TILE_SIZE):
-				for x in range(TILE_SIZE):
-					var color := source.get_pixel(x, y)
-					color.a *= layer.opacity
-					source.set_pixel(x, y, color)
-		result.blend_rect(source, Rect2i(0, 0, TILE_SIZE, TILE_SIZE), Vector2i.ZERO)
+		if layer.visible and layer.opacity > 0 and layer.tiles.has(key):
+			result = _blend_tile(result, layer.tiles[key], layer.opacity)
+		# A sketch sits above its own layer and below the next layer.
+		# Its visibility is independent from the finished pixels below it.
+		if include_sketches and sketch_is_visible(layer, force_sketches) and layer.sketch_tiles.has(key):
+			result = _blend_tile(result, layer.sketch_tiles[key], 1.0)
 	return result
 
 func composite_image(frame_id := -1) -> Image:
@@ -149,7 +162,7 @@ func composite_image(frame_id := -1) -> Image:
 func _layer_snapshot() -> Dictionary:
 	var entries: Array = []
 	for layer in layers:
-		entries.append({"layer": layer, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity})
+		entries.append({"layer": layer, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible})
 	return {"entries": entries, "active": active_layer_id, "frame": active_frame()}
 
 func _restore_layers(snapshot: Dictionary) -> void:
@@ -160,6 +173,7 @@ func _restore_layers(snapshot: Dictionary) -> void:
 		layer.name = entry.name
 		layer.visible = entry.visible
 		layer.opacity = entry.opacity
+		layer.sketch_visible = entry.sketch_visible
 		frame.layers.append(layer)
 	frame.active_layer_id = snapshot.active
 	layers_changed.emit()
@@ -202,6 +216,18 @@ func set_layer_visible(value: bool) -> void:
 		active_layer().visible = value
 		_record_layers(before)
 
+func set_sketch_visible(value: bool) -> void:
+	if active_layer().sketch_visible != value:
+		var before := _layer_snapshot()
+		active_layer().sketch_visible = value
+		_record_layers(before)
+
+func set_all_sketches_visible(value: bool) -> void:
+	if show_all_sketches != value:
+		var before := _frames_snapshot()
+		show_all_sketches = value
+		_record_frames(before)
+
 func set_layer_opacity(value: float) -> void:
 	if not is_finite(value):
 		return
@@ -225,7 +251,7 @@ func delete_layer() -> bool:
 		return false
 	var before := _layer_snapshot()
 	var index := layers.find(active_layer())
-	var cost := _tile_bytes(active_layer().tiles) + 512
+	var cost := _tile_bytes(active_layer().tiles) + _tile_bytes(active_layer().sketch_tiles) + 512
 	layers.remove_at(index)
 	active_layer_id = layers[mini(index, layers.size() - 1)].id
 	_record_layers(before, cost)
@@ -238,22 +264,23 @@ func _tile_bytes(patch: Dictionary) -> int:
 			cost += image.get_data().size()
 	return cost
 
-func apply_patch(patch: Dictionary, identifier: int, frame_id := -1) -> void:
+func apply_patch(patch: Dictionary, identifier: int, frame_id := -1, sketch := false) -> void:
 	var layer := find_layer(identifier, frame_id)
 	if layer == null:
 		return
+	var target: Dictionary = layer.sketch_tiles if sketch else layer.tiles
 	for key in patch:
 		if patch[key] == null:
-			layer.tiles.erase(key)
+			target.erase(key)
 		else:
-			layer.tiles[key] = patch[key].duplicate()
+			target[key] = patch[key].duplicate()
 	pixels_changed.emit(patch.keys())
 	animation_changed.emit()
 
-func record_stroke(before: Dictionary, after: Dictionary, identifier := -1, frame_id := -1) -> void:
+func record_stroke(before: Dictionary, after: Dictionary, identifier := -1, frame_id := -1, sketch := false) -> void:
 	if before.is_empty():
 		return
-	_record({"kind": "stroke", "frame": active_frame_id if frame_id < 0 else frame_id, "layer": active_layer_id if identifier < 0 else identifier,
+	_record({"kind": "stroke", "sketch": sketch, "frame": active_frame_id if frame_id < 0 else frame_id, "layer": active_layer_id if identifier < 0 else identifier,
 		"before": before, "after": after, "bytes": _tile_bytes(before) + _tile_bytes(after)})
 	animation_changed.emit()
 
@@ -277,7 +304,7 @@ func _apply_entry(entry: Dictionary, phase: String) -> void:
 	elif entry.kind == "frames":
 		_restore_frames(entry[phase])
 	else:
-		apply_patch(entry[phase], entry.layer, entry.frame)
+		apply_patch(entry[phase], entry.layer, entry.frame, entry.sketch)
 
 func undo() -> void:
 	if undo_stack.is_empty():
@@ -307,7 +334,7 @@ func _frames_snapshot() -> Dictionary:
 	var entries: Array = []
 	for frame in frames:
 		entries.append({"frame": frame, "duration": frame.duration_ticks})
-	return {"entries": entries, "active": active_frame_id, "fps": fps, "loop": loop}
+	return {"entries": entries, "active": active_frame_id, "fps": fps, "loop": loop, "show_all_sketches": show_all_sketches}
 
 func _restore_frames(snapshot: Dictionary) -> void:
 	frames.clear()
@@ -317,6 +344,7 @@ func _restore_frames(snapshot: Dictionary) -> void:
 	active_frame_id = snapshot.active
 	fps = snapshot.fps
 	loop = snapshot.loop
+	show_all_sketches = snapshot.show_all_sketches
 	layers_changed.emit()
 	frames_changed.emit()
 	animation_changed.emit()
@@ -349,10 +377,13 @@ func add_frame(duplicate_pixels := false) -> Resource:
 		next_layer_id += 1
 		layer.visible = original.visible
 		layer.opacity = original.opacity
+		layer.sketch_visible = original.sketch_visible
 		if duplicate_pixels:
 			for key in original.tiles:
 				layer.tiles[key] = original.tiles[key].duplicate()
-			cost += _tile_bytes(layer.tiles)
+			for key in original.sketch_tiles:
+				layer.sketch_tiles[key] = original.sketch_tiles[key].duplicate()
+			cost += _tile_bytes(layer.tiles) + _tile_bytes(layer.sketch_tiles)
 		frame.layers.append(layer)
 		if original.id == source.active_layer_id:
 			frame.active_layer_id = layer.id
@@ -369,7 +400,7 @@ func delete_frame() -> bool:
 	var index := frames.find(active_frame())
 	var cost := 512
 	for layer in layers:
-		cost += _tile_bytes(layer.tiles)
+		cost += _tile_bytes(layer.tiles) + _tile_bytes(layer.sketch_tiles)
 	frames.remove_at(index)
 	active_frame_id = frames[mini(index, frames.size() - 1)].id
 	_record_frames(before, cost)

@@ -1,0 +1,2 @@
+Duas exportações do pacote com esboços: SHA256 idêntico.
+c4523f9a361c14df0d9a59ca35431bdf6e3ff9a1ba54385f3a297df50f61fa22  turbo-draw-linux-x86_64.tar.xz

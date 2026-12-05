@@ -6,6 +6,7 @@ signal stroke_finished
 const Stroke = preload("res://scripts/drawing/stroke.gd")
 const Document = preload("res://scripts/model/drawing_document.gd")
 var editing_enabled := true
+var ctrl_held := false
 var preview_frame_id := -1
 var onion_enabled := false
 var onion_opacity := 0.25
@@ -52,7 +53,7 @@ func set_document(value: Resource) -> void:
 		document.layers_changed.connect(_layers_changed)
 		document.frames_changed.connect(_layers_changed)
 		document.animation_changed.connect(_animation_changed)
-		_pixels_changed(document.composite_keys(preview_frame_id))
+		_pixels_changed(document.composite_keys(preview_frame_id, true, ctrl_held))
 	fit_document()
 
 func fit_document() -> void:
@@ -107,7 +108,7 @@ func _layers_changed() -> void:
 	textures.clear()
 	onion_textures.clear()
 	dirty_tiles.clear()
-	_pixels_changed(document.composite_keys(preview_frame_id))
+	_pixels_changed(document.composite_keys(preview_frame_id, true, ctrl_held))
 
 func _animation_changed() -> void:
 	onion_textures.clear()
@@ -122,6 +123,24 @@ func _pixels_changed(keys: Array) -> void:
 		dirty_tiles[key] = true
 	queue_redraw()
 
+func _set_ctrl(value: bool) -> void:
+	if ctrl_held == value:
+		return
+	ctrl_held = value
+	if stroke != null:
+		var point: Vector2 = stroke.previous
+		finish_stroke()
+		_start_stroke(point)
+	_layers_changed()
+
+func _start_stroke(point: Vector2) -> void:
+	if document == null or not editing_enabled:
+		return
+	if (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
+		stroke = Stroke.new(document, point, brush_color, brush_size, brush_opacity,
+			eraser or pen_inverted or side_button, pressure_mode, ctrl_held)
+		stroke_has_samples = false
+
 func _effective_pressure() -> float:
 	# Mouse backends can report zero pressure. Keep mouse drawing usable.
 	return last_pressure if last_pressure > 0 else 1.0
@@ -135,6 +154,7 @@ func _sample_motion(event: InputEventMouseMotion) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
+		_set_ctrl(event.ctrl_pressed or ctrl_held)
 		input_sample.emit({"kind": "button", "button": event.button_index, "pressed": event.pressed})
 		if event.pressed:
 			grab_focus()
@@ -155,10 +175,7 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and document != null and editing_enabled:
 			var point: Vector2 = (event.position - offset) / zoom
-			if document.active_layer().visible and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
-				stroke = Stroke.new(document, point, brush_color, brush_size, brush_opacity,
-					eraser or pen_inverted or side_button, pressure_mode)
-				stroke_has_samples = false
+			_start_stroke(point)
 			accept_event()
 	elif event is InputEventMouseMotion:
 		_sample_motion(event)
@@ -177,6 +194,11 @@ func finish_stroke() -> void:
 	stroke_finished.emit()
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var is_control: bool = event.keycode == KEY_CTRL or event.physical_keycode == KEY_CTRL
+		_set_ctrl(event.pressed if is_control else event.ctrl_pressed)
+	elif event is InputEventMouse and event.ctrl_pressed:
+		_set_ctrl(true)
 	if event is InputEventMouseMotion and stroke != null:
 		_sample_motion(event)
 		if not stroke_has_samples:
@@ -199,8 +221,9 @@ func _input(event: InputEvent) -> void:
 		panning = false
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		finish_stroke()
+		_set_ctrl(false)
 		panning = false
 		side_button = false
 		last_pressure = 0.0
@@ -224,7 +247,7 @@ func _draw() -> void:
 	if onion_enabled and editing_enabled:
 		_draw_onion(visible)
 	for key in dirty_tiles:
-		var composite: Image = document.composite_tile(key, preview_frame_id)
+		var composite: Image = document.composite_tile(key, preview_frame_id, true, ctrl_held)
 		if composite == null:
 			textures.erase(key)
 		elif textures.has(key):

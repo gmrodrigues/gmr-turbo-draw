@@ -1,0 +1,2 @@
+Python zipfile: CRCs, manifesto v3 e dois quadros com sketch_visible e sketch_tiles aprovados.
+Pillow: pixels do esboço presentes no projeto e ausentes em ambos os PNGs exportados; desenho final preservado.
