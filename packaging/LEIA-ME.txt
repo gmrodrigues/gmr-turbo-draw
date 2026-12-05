@@ -10,14 +10,16 @@ Validado no Arch Linux, kernel 7.3.4 e AMD Ryzen 7 5700U/Radeon.
 O piso glibc vem dos símbolos do runtime; outras distribuições não foram testadas.
 
 Pincel B; borracha E; Ctrl+Z desfaz; Ctrl+Y refaz. Roda dá zoom;
-Espaço+arrastar ou botão do meio desloca; F ajusta página; 1 mostra 100%.
+Botão do meio desloca; Alt dá borracha temporária; F ajusta página; 1 mostra 100%.
 Ctrl+S salva .tdraw; Ctrl+O abre; Ctrl+N cria. Ctrl+Shift+S salva como.
 Segure Ctrl ao desenhar/apagar para usar o esboço separado da camada.
 Os checkboxes abaixo de Camada visível controlam esboços; Ctrl mostra todos.
+Esboço atual / Outros esboços: seletores azul-claro e laranja-claro;
+as cores mudam só a visualização, preservando a tinta original.
 Opacidade esboço %: padrão 25%; Ctrl usa pelo menos 90% e preserva valores maiores.
 Esboços são salvos no .tdraw v3, mas não entram em PNGs e sequências.
 A timeline cria/duplica/ordena quadros, FPS e duração controlam o tempo.
-Enter ou ▶ inicia a prévia; selecione um quadro ou pare para editar.
+Espaço, Enter ou ▶ inicia/para a prévia; selecione um quadro ou pare para editar.
 Onion mostra os vizinhos sem modificar a imagem. Arquivo exporta PNG e sequência.
 
 Wacom CTL-4100: pressão depende do driver e sessão gráfica. Não há inclinação

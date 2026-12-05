@@ -9,6 +9,8 @@ var sketch_input: CheckBox
 var all_sketches_input: CheckBox
 var opacity_input: SpinBox
 var sketch_opacity_input: SpinBox
+var current_sketch_color_input: ColorPickerButton
+var other_sketch_color_input: ColorPickerButton
 var sketch_override_readout: Label
 var sketch_override := false
 var add_button: Button
@@ -70,6 +72,8 @@ func _ready() -> void:
 		if not updating:
 			_operate(func(): document.set_all_sketches_visible(value)))
 	add_child(all_sketches_input)
+	current_sketch_color_input = _sketch_color_picker("Esboço atual", true)
+	other_sketch_color_input = _sketch_color_picker("Outros esboços", false)
 	var sketch_opacity_row := HBoxContainer.new()
 	add_child(sketch_opacity_row)
 	var sketch_caption := Label.new()
@@ -110,6 +114,24 @@ func _ready() -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(hint)
 	refresh()
+
+func _sketch_color_picker(caption: String, current: bool) -> ColorPickerButton:
+	var row := HBoxContainer.new()
+	add_child(row)
+	var title := Label.new()
+	title.text = caption
+	title.add_theme_font_size_override("font_size", 13)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	var picker := ColorPickerButton.new()
+	picker.custom_minimum_size = Vector2(72, 28)
+	picker.edit_alpha = false
+	picker.tooltip_text = "Cor de visualização, sem alterar a tinta do esboço."
+	picker.color_changed.connect(func(value: Color):
+		if not updating:
+			_operate(func(): document.set_sketch_color(value, current)))
+	row.add_child(picker)
+	return picker
 
 func set_sketch_override(value: bool) -> void:
 	sketch_override = value
@@ -156,7 +178,7 @@ func refresh() -> void:
 		return
 	updating = true
 	listing.clear()
-	for control in [name_input, visible_input, sketch_input, all_sketches_input, opacity_input, sketch_opacity_input]:
+	for control in [name_input, visible_input, sketch_input, all_sketches_input, opacity_input, sketch_opacity_input, current_sketch_color_input, other_sketch_color_input]:
 		if control is LineEdit:
 			control.editable = document != null
 		elif control is SpinBox:
@@ -181,6 +203,8 @@ func refresh() -> void:
 		all_sketches_input.button_pressed = document.show_all_sketches
 		opacity_input.value = layer.opacity * 100
 		sketch_opacity_input.value = layer.sketch_opacity * 100
+		current_sketch_color_input.color = document.current_sketch_color
+		other_sketch_color_input.color = document.other_sketch_color
 		var position: int = document.layers.find(layer)
 		up_button.disabled = position == document.layers.size() - 1
 		down_button.disabled = position == 0
@@ -189,7 +213,7 @@ func refresh() -> void:
 		name_input.text = ""
 		hint.text = "Crie ou abra um documento."
 	if not editing_enabled:
-		for control in [add_button, delete_button, up_button, down_button, visible_input, sketch_input, all_sketches_input]:
+		for control in [add_button, delete_button, up_button, down_button, visible_input, sketch_input, all_sketches_input, current_sketch_color_input, other_sketch_color_input]:
 			control.disabled = true
 		name_input.editable = false
 		opacity_input.editable = false

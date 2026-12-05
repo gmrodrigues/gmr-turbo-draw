@@ -9,6 +9,11 @@ func sketch_pixel(layer: Resource, point: Vector2i) -> Color:
 	var key := Vector2i(point.x / 64, point.y / 64)
 	return layer.sketch_tiles[key].get_pixel(point.x % 64, point.y % 64) if layer.sketch_tiles.has(key) else Color.TRANSPARENT
 
+func tint_color(document: Resource, alpha: float, current := true) -> Color:
+	var color: Color = document.current_sketch_color if current else document.other_sketch_color
+	color.a = alpha
+	return color
+
 func composed(document: Resource, point: Vector2i, force := false) -> Color:
 	var tile: Image = document.composite_tile(Vector2i(point.x / 64, point.y / 64), -1, true, force)
 	return tile.get_pixel(point.x % 64, point.y % 64) if tile != null else Color.TRANSPARENT
@@ -23,7 +28,7 @@ func control(pressed: bool) -> void:
 	await process_frame
 
 func sketches_equal(a: Resource, b: Resource) -> bool:
-	if not animation_equal(a, b) or a.show_all_sketches != b.show_all_sketches: return false
+	if not animation_equal(a, b) or a.show_all_sketches != b.show_all_sketches or not a.current_sketch_color.is_equal_approx(b.current_sketch_color) or not a.other_sketch_color.is_equal_approx(b.other_sketch_color): return false
 	for f in range(a.frames.size()):
 		for l in range(a.frames[f].layers.size()):
 			var x: Resource = a.frames[f].layers[l]
@@ -45,18 +50,18 @@ func run() -> void:
 	check(document.get_pixel(Vector2i(40, 40)).a == 0 and sketch_pixel(bottom, Vector2i(40, 40)).r > 0.99, "Esboço mantém pixels finais intactos")
 	check(document.is_modified() and document.history_bytes > 0, "Esboço participa de alterações e orçamento do histórico")
 	check(composed(document, Vector2i(40, 40)).a == 0, "Esboço oculto não aparece normalmente")
-	check(composed(document, Vector2i(40, 40), true).r > 0.99, "Override mostra esboço oculto")
+	check(composed(document, Vector2i(40, 40), true).b > 0.99, "Override mostra esboço oculto")
 	document.undo()
 	check(bottom.sketch_tiles.is_empty() and document.tiles.is_empty(), "Undo remove somente esboço")
 	document.redo()
 	check(sketch_pixel(bottom, Vector2i(40, 40)).r > 0.99, "Redo restaura esboço")
 	document.set_sketch_visible(true)
-	check(composed(document, Vector2i(40, 40)).r > 0.99, "Visibilidade individual mostra o esboço")
+	check(composed(document, Vector2i(40, 40)).b > 0.99, "Visibilidade individual mostra o esboço")
 	document.undo()
 	check(not bottom.sketch_visible, "Visibilidade individual tem undo")
 	document.redo()
 	paint(document, Vector2(40, 40), Vector2(40, 40), Color.BLUE, 20)
-	check(same_color(composed(document, Vector2i(40, 40)), Color.BLUE.blend(Color(1, 0, 0, 0.25))), "Esboço é composto acima da própria camada")
+	check(same_color(composed(document, Vector2i(40, 40)), Color.BLUE.blend(tint_color(document, 0.25))), "Esboço é composto acima da própria camada")
 	var upper: Resource = document.add_layer()
 	paint(document, Vector2(40, 40), Vector2(40, 40), Color.GREEN, 20)
 	check(composed(document, Vector2i(40, 40)).g > 0.99, "Camada superior cobre esboço da inferior")
@@ -188,10 +193,13 @@ func run() -> void:
 	# Change destination without releasing the pen.
 	mouse_event(point_on_canvas(Vector2(20, 115)), MOUSE_BUTTON_LEFT)
 	motion(Vector2(60, 115))
+	await process_frame
 	await control(true)
 	motion(Vector2(120, 115))
+	await process_frame
 	await control(false)
 	motion(Vector2(200, 115))
+	await process_frame
 	mouse_event(point_on_canvas(Vector2(200, 115)), MOUSE_BUTTON_LEFT, false)
 	check(ui_doc.get_pixel(Vector2i(90, 115)).a == 0 and sketch_pixel(ui_doc.active_layer(), Vector2i(90, 115)).a > 0.99, "Pressionar Ctrl durante traço muda destino sem pintar original")
 	check(ui_doc.get_pixel(Vector2i(170, 115)).a > 0.99 and sketch_pixel(ui_doc.active_layer(), Vector2i(170, 115)).a == 0, "Soltar Ctrl durante traço volta ao desenho final")
@@ -227,7 +235,7 @@ func run() -> void:
 	if DisplayServer.get_name() != "headless":
 		var shown: Image = await rendered()
 		check(viewport_pixel(shown, Vector2(40, 40)).r > 0.9 and viewport_pixel(shown, Vector2(100, 40)).b > 0.9, "Ctrl renderiza esboços de todas as camadas")
-	await capture("sketch-opacity/ctrl-all.png")
+	await capture("sketch-colors/ctrl-all.png")
 	await control(false)
 	if DisplayServer.get_name() != "headless":
 		var hidden: Image = await rendered()
@@ -237,13 +245,13 @@ func run() -> void:
 	await process_frame
 	if DisplayServer.get_name() != "headless":
 		var individual: Image = await rendered()
-		check(not same_color(viewport_pixel(individual, Vector2(40, 40)), Color.RED) and same_color(viewport_pixel(individual, Vector2(100, 40)), viewport_pixel(hidden_reference, Vector2(100, 40)).blend(Color(0, 0, 1, 0.25))), "Checkbox individual renderiza apenas esboço da camada escolhida")
-	await capture("sketch-opacity/individual.png")
+		check(not same_color(viewport_pixel(individual, Vector2(40, 40)), Color.RED) and same_color(viewport_pixel(individual, Vector2(100, 40)), viewport_pixel(hidden_reference, Vector2(100, 40)).blend(tint_color(visual, 0.25))), "Checkbox individual renderiza apenas esboço da camada escolhida")
+	await capture("sketch-colors/individual.png")
 	panel.all_sketches_input.button_pressed = true
-	await capture("sketch-opacity/all.png")
+	await capture("sketch-colors/all.png")
 	await resize_window(Vector2i(960, 640))
 	check(app.canvas.size.x >= 480 and app.canvas.size.y >= 400, "Controles preservam área útil na janela mínima")
-	await capture("sketch-opacity/minimum.png")
+	await capture("sketch-colors/minimum.png")
 	var opacity_doc := fresh()
 	var base_layer: Resource = opacity_doc.active_layer()
 	draft(opacity_doc, Vector2(100, 60), Color.RED)
@@ -297,30 +305,122 @@ func run() -> void:
 	opacity_doc.set_sketch_visible(true)
 	if DisplayServer.get_name() != "headless":
 		var quarter: Image = await rendered()
-		check(same_color(viewport_pixel(quarter, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(Color(1, 0, 0, 0.25))), "Renderização mostra esboço a 25%")
-	await capture("sketch-opacity/opacity-25.png")
+		check(same_color(viewport_pixel(quarter, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(tint_color(opacity_doc, 0.25))), "Renderização mostra esboço a 25%")
+	await capture("sketch-colors/opacity-25.png")
 	await control(true)
 	check(is_equal_approx(panel.sketch_opacity_input.value, 25), "Ctrl não altera o valor configurado no controle")
 	check(panel.sketch_override_readout.visible and "90%" in panel.sketch_override_readout.text, "Medidor mostra reforço temporário em 90%")
 	if DisplayServer.get_name() != "headless":
 		var strong: Image = await rendered()
-		check(same_color(viewport_pixel(strong, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(Color(1, 0, 0, 0.9))), "Renderização com Ctrl sobe de 25% para 90%")
-	await capture("sketch-opacity/ctrl-90.png")
+		check(same_color(viewport_pixel(strong, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(tint_color(opacity_doc, 0.9))), "Renderização com Ctrl sobe de 25% para 90%")
+	await capture("sketch-colors/ctrl-90.png")
 	await control(false)
 	if DisplayServer.get_name() != "headless":
 		var restored: Image = await rendered()
-		check(same_color(viewport_pixel(restored, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(Color(1, 0, 0, 0.25))), "Soltar Ctrl restaura 25% na renderização")
+		check(same_color(viewport_pixel(restored, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(tint_color(opacity_doc, 0.25))), "Soltar Ctrl restaura 25% na renderização")
 	check(not panel.sketch_override_readout.visible, "Soltar Ctrl oculta indicador temporário")
 	panel.sketch_opacity_input.value = 95
 	await control(true)
 	if DisplayServer.get_name() != "headless":
 		var high: Image = await rendered()
-		check(same_color(viewport_pixel(high, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(Color(1, 0, 0, 0.95))), "Renderização com Ctrl preserva 95% configurado")
+		check(same_color(viewport_pixel(high, Vector2(100, 60)), viewport_pixel(background, Vector2(100, 60)).blend(tint_color(opacity_doc, 0.95))), "Renderização com Ctrl preserva 95% configurado")
 	check(panel.sketch_override_readout.visible and "95%" in panel.sketch_override_readout.text, "Medidor preserva valor acima de 90%")
-	await capture("sketch-opacity/ctrl-95.png")
+	await capture("sketch-colors/ctrl-95.png")
 	await control(false)
 	check(is_equal_approx(opacity_doc.active_layer().sketch_opacity, 0.95), "Soltar Ctrl mantém preferência em 95%")
+	await color_options_checks()
 	print("RESULT SKETCH: %d checks, %d failures" % [checks, failures])
 	app.queue_free()
 	await process_frame
 	quit(0 if failures == 0 else 1)
+
+func color_options_checks() -> void:
+	var doc := fresh()
+	check(doc.current_sketch_color.to_html(false) == "42cfff", "Cor padrão do esboço atual é azul-claro vivo")
+	check(doc.other_sketch_color.to_html(false) == "ffb35c", "Cor padrão dos demais é laranja-claro vivo")
+	var bottom: Resource = doc.active_layer()
+	draft(doc, Vector2(40, 60), Color.BLACK)
+	var bottom_id: int = bottom.id
+	var upper: Resource = doc.add_layer()
+	draft(doc, Vector2(110, 60), Color.RED)
+	var upper_id: int = upper.id
+	doc.set_all_sketches_visible(true)
+	check(same_color(composed(doc, Vector2i(40, 60)), tint_color(doc, 0.25, false)), "Esboço não ativo usa cor dos outros")
+	check(same_color(composed(doc, Vector2i(110, 60)), tint_color(doc, 0.25)), "Esboço ativo usa azul com alfa preservado")
+	var raw: PackedByteArray = bottom.sketch_tiles[Vector2i(0, 0)].get_data()
+	doc.select_layer(bottom_id)
+	check(same_color(composed(doc, Vector2i(40, 60)), tint_color(doc, 0.25)) and same_color(composed(doc, Vector2i(110, 60)), tint_color(doc, 0.25, false)), "Selecionar outra camada troca os papéis das cores")
+	doc.set_sketch_color(Color.MAGENTA, true)
+	doc.set_sketch_color(Color.GREEN, false)
+	check(same_color(composed(doc, Vector2i(40, 60), true), Color(1, 0, 1, 0.9)), "Ctrl usa cor atual escolhida e opacidade 90%")
+	check(same_color(composed(doc, Vector2i(110, 60), true), Color(0, 1, 0, 0.9)), "Ctrl usa cor dos demais escolhida")
+	check(bottom.sketch_tiles[Vector2i(0, 0)].get_data() == raw, "Seletores não alteram os pixels do esboço")
+	doc.undo()
+	check(doc.other_sketch_color.to_html(false) == "ffb35c", "Undo restaura cor anterior dos outros esboços")
+	doc.redo()
+	check(doc.other_sketch_color.is_equal_approx(Color.GREEN), "Redo restaura cor escolhida")
+	var copy: Resource = doc.add_frame(true)
+	check(same_color(composed(doc, Vector2i(40, 60)), Color(1, 0, 1, 0.25)), "Cores acompanham navegação e duplicação de quadros")
+	var path := temp_dir.path_join("colors.tdraw")
+	check(Store.save_project(doc, path).is_empty(), "Salva cores de visualização")
+	var loaded := Store.read_project(path)
+	check(not loaded.has("error") and sketches_equal(doc, loaded.document), "Reabre cores, preferências e pixels")
+	var reader := ZIPReader.new()
+	reader.open(path)
+	var manifest: Dictionary = JSON.parse_string(reader.read_file("manifest.json").get_string_from_utf8())
+	var blocks := {}
+	for name in reader.get_files():
+		if name.ends_with(".png"): blocks[name] = reader.read_file(name)
+	reader.close()
+	var malformed_path := temp_dir.path_join("bad-color.tdraw")
+	for bad_value in ["xyzxyz", "#123456", "12345", "12345678", "-12345", "+12345", "12 345", 12, true]:
+		var malformed := manifest.duplicate(true)
+		malformed.current_sketch_color = bad_value
+		archive(malformed_path, malformed, blocks)
+		check(Store.read_project(malformed_path).has("error"), "Recusa cor de esboço inválida: " + str(bad_value))
+	manifest.erase("current_sketch_color")
+	manifest.erase("other_sketch_color")
+	archive(malformed_path, manifest, blocks)
+	var old := Store.read_project(malformed_path)
+	check(not old.has("error") and old.document.current_sketch_color.to_html(false) == "42cfff" and old.document.other_sketch_color.to_html(false) == "ffb35c", "Projeto v3 anterior recebe cores padrão")
+	var translucent := fresh()
+	draft(translucent, Vector2(40, 40), Color.BLACK, false, 0.4, 2)
+	translucent.set_all_sketches_visible(true)
+	check(absf(composed(translucent, Vector2i(40, 40)).a - 0.1) < 0.01 and absf(composed(translucent, Vector2i(40, 40), true).a - 0.36) < 0.01, "Tingimento preserva alfa parcial e opacidade normal/Ctrl")
+	var final_png := temp_dir.path_join("colors-final.png")
+	check(Images.export_png(doc, final_png).is_empty() and Image.load_from_file(final_png).is_invisible(), "Cores de referência não aparecem no PNG final")
+	var sequence_dir := temp_dir.path_join("colors-sequence")
+	var sequence_result := Sequence.export_sequence(doc, sequence_dir)
+	var empty_sequence := not sequence_result.has("error")
+	for index in range(doc.frames.size()):
+		var exported_image := Image.load_from_file(sequence_dir.path_join("frame_%04d.png" % (index + 1)))
+		empty_sequence = empty_sequence and exported_image != null and exported_image.is_invisible()
+	check(empty_sequence, "Sequência exclui os esboços de cores escolhidas")
+	app.install_document(doc, "")
+	await process_frame
+	var panel = app.layer_panel
+	check(panel.current_sketch_color_input is ColorPickerButton and panel.other_sketch_color_input is ColorPickerButton, "Dois seletores de cor estão no painel de esboço")
+	check(not panel.current_sketch_color_input.edit_alpha and not panel.other_sketch_color_input.edit_alpha, "Seletores preservam controle separado da opacidade")
+	panel.current_sketch_color_input.color_changed.emit(Color.YELLOW)
+	panel.other_sketch_color_input.color_changed.emit(Color.CYAN)
+	await process_frame
+	check(doc.current_sketch_color.is_equal_approx(Color.YELLOW) and doc.other_sketch_color.is_equal_approx(Color.CYAN), "Seletores atualizam as duas cores pela interface")
+	check(panel.current_sketch_color_input.color.is_equal_approx(Color.YELLOW), "Painel reflete a cor selecionada")
+	app.toggle_preview()
+	check(panel.current_sketch_color_input.disabled and panel.other_sketch_color_input.disabled, "Seletores seguem bloqueio de edição durante prévia")
+	app.stop_preview()
+	# Inspect default blue/orange on the actual viewport, independent of original ink.
+	doc.set_sketch_color(Document.DEFAULT_CURRENT_SKETCH_COLOR, true)
+	doc.set_sketch_color(Document.DEFAULT_OTHER_SKETCH_COLOR, false)
+	await control(true)
+	if DisplayServer.get_name() != "headless":
+		var colored: Image = await rendered()
+		var current_pixel := viewport_pixel(colored, Vector2(40, 60))
+		var other_pixel := viewport_pixel(colored, Vector2(110, 60))
+		check(current_pixel.b > current_pixel.r + 0.3 and other_pixel.r > other_pixel.b + 0.3, "Renderização distingue azul atual de laranja dos outros com Ctrl")
+	await capture("sketch-colors/pickers-ctrl.png")
+	await control(false)
+	await capture("sketch-colors/pickers-25.png")
+	await resize_window(Vector2i(960, 640))
+	check(app.canvas.size.x >= 480 and app.canvas.size.y >= 400, "Seletores mantêm área de desenho na janela mínima")
+	await capture("sketch-colors/minimum.png")

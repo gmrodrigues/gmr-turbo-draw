@@ -80,7 +80,7 @@ O quadriculado representa a transparência e o fundo escuro representa o espaço
 | --- | --- |
 | Roda do mouse sobre a tela | Zoom ancorado no cursor, entre 5% e 1600% |
 | Botão do meio + arrastar | Mover visualização |
-| Espaço + botão esquerdo + arrastar | Mover visualização |
+| Espaço | Iniciar/parar animação |
 | F ou botão Ajustar | Enquadrar a página; acompanha redimensionamento |
 | 1 ou botão 100% | Um pixel do documento por pixel da visualização |
 | Arquivo → Sair | Encerrar a aplicação |
@@ -170,7 +170,7 @@ Projetos aceitam até 128 camadas e 16384 blocos de 64 × 64 pixels no total, co
 
 A timeline inferior mostra os quadros na ordem de reprodução. Clique no quadro ou use o seletor para editar suas camadas. **+** insere um quadro vazio após o atual; **Duplicar** copia pixels e camadas independentemente. **← / →** reordenam, e **−** exclui, preservando sempre um quadro. Criação, duplicação, ordem, exclusão e duração participam do histórico. A seleção isolada não marca alterações.
 
-**FPS** define exposições por segundo (1–120). **Duração** define quantas exposições o quadro ocupa (1–600): em 12 FPS, duração 3 corresponde a 0,25 s. **Loop** repete a animação. **▶ / ■**, ou Enter fora dos campos e diálogos, iniciam/param a prévia a partir do quadro selecionado. Sem loop, a reprodução termina no final. Parar retorna à seleção de edição anterior. Selecionar outro quadro também encerra a prévia; ferramentas, camadas e histórico ficam bloqueados durante a reprodução.
+**FPS** define exposições por segundo (1–120). **Duração** define quantas exposições o quadro ocupa (1–600): em 12 FPS, duração 3 corresponde a 0,25 s. **Loop** repete a animação. **▶ / ■**, ou Espaço/Enter fora dos campos e diálogos, iniciam/param a prévia a partir do quadro selecionado. Sem loop, a reprodução termina no final. Parar retorna à seleção de edição anterior. Selecionar outro quadro também encerra a prévia; ferramentas, camadas e histórico ficam bloqueados durante a reprodução.
 
 **Onion** mostra o quadro anterior em vermelho e o próximo em azul, com opacidade ajustável. Nas extremidades há somente o vizinho existente; não há retorno circular. A prévia esconde essas referências. Elas não alteram pixels e não aparecem em PNGs ou sequências exportadas.
 
@@ -211,3 +211,11 @@ Validação automatizada e capturas em [esboços](docs/validation/SKETCHES.md).
 
 
 Abaixo dos controles de esboço, **Opacidade esboço %** ajusta a intensidade da referência da camada ativa (0–100%, padrão **25%**). Com Ctrl pressionado, a exibição usa **max(90%, valor configurado)**: 25% vira 90%, enquanto 95% permanece 95%. Soltar Ctrl restaura o valor normal. Isso não altera a tinta do esboço, a opacidade do pincel ou o desenho final. A preferência acompanha a camada ao salvar, duplicar e desfazer/refazer; projetos anteriores usam 25%. Um indicador mostra a opacidade efetiva enquanto Ctrl está pressionado. [Validação](docs/validation/SKETCH_OPACITY.md).
+
+
+Nas opções de esboço, os seletores **Esboço atual** e **Outros esboços** controlam a cor de visualização: azul-claro vivo (`#42CFFF`) para a camada ativa e laranja-claro vivo (`#FFB35C`) para as demais. Trocar a camada ou navegar entre quadros atualiza esses papéis automaticamente. As duas cores valem para o documento, são salvas e possuem desfazer/refazer. A tinta original permanece intacta; apenas a cor exibida muda, preservando o alfa, a opacidade de 25% e o reforço com Ctrl. PNGs e sequências continuam sem esboços.
+
+
+**Alt** ativa a borracha temporariamente e destaca o botão correspondente. Soltar retorna à ferramenta que estava selecionada, inclusive se já era a borracha. **Ctrl+Alt** apaga apenas o esboço. A troca também funciona no meio de um gesto, com histórico por trecho; perder o foco restaura a ferramenta selecionada. **Espaço** inicia/para a animação, sem interferir na digitação ou nos diálogos. Para deslocar a página, use o botão do meio.
+
+Validação das cores e atalhos em [controles do editor](docs/validation/EDITOR_CONTROLS.md).

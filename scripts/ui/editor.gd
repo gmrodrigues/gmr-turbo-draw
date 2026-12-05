@@ -121,7 +121,7 @@ func _ready() -> void:
 	tools.add_child(pressure_input)
 	tools.add_spacer(false)
 	tools.add_child(label("NAVEGAÇÃO", 13))
-	tools.add_child(label("Roda: zoom\nMeio / Espaço: pan\nF: ajustar · 1: 100%", 13))
+	tools.add_child(label("Roda: zoom\nMeio: pan\nEspaço: ▶ / ■\nF: ajustar · 1: 100%", 13))
 	canvas = CanvasView.new()
 	canvas.name = "CanvasView"
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -129,6 +129,7 @@ func _ready() -> void:
 	body.add_child(canvas)
 	canvas.input_sample.connect(_pen_sample)
 	canvas.stroke_finished.connect(diagnostics.stroke_finished)
+	canvas.temporary_eraser_changed.connect(_update_tool_buttons)
 	canvas.view_changed.connect(func(): zoom_info.text = "%d%%" % roundi(canvas.zoom * 100) if canvas.document != null else "—")
 	var sidebar := ScrollContainer.new()
 	sidebar.custom_minimum_size.x = 230
@@ -245,15 +246,23 @@ func create_document() -> void:
 	new_dialog.hide()
 	canvas.grab_focus()
 
+func _input(event: InputEvent) -> void:
+	# Handle Space before focused buttons consume it as ui_accept.
+	if event is InputEventKey and event.keycode == KEY_SPACE:
+		_unhandled_key_input(event)
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if (new_dialog != null and new_dialog.visible) or files.file_dialog.visible or files.unsaved_dialog.visible or files.error_dialog.visible or files.sequence_dialog.visible or files.overwrite_sequence_dialog.visible:
 		return
+	for popup in get_window().get_embedded_subwindows():
+		if popup.visible:
+			return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
 		return
-	if event.keycode == KEY_ENTER and not event.ctrl_pressed and not event.alt_pressed:
+	if (event.keycode == KEY_ENTER or event.keycode == KEY_SPACE) and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 		toggle_preview()
 	elif event.ctrl_pressed and event.keycode == KEY_S:
 		if event.shift_pressed:
@@ -292,6 +301,10 @@ func reset_canvas() -> void:
 func select_tool(erasing: bool) -> void:
 	canvas.finish_stroke()
 	canvas.eraser = erasing
+	_update_tool_buttons()
+
+func _update_tool_buttons(_temporary := false) -> void:
+	var erasing: bool = canvas.eraser or canvas.alt_held
 	brush_button.button_pressed = not erasing
 	eraser_button.button_pressed = erasing
 

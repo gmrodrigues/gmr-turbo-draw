@@ -102,3 +102,10 @@ As preferências individual e global são persistidas e participam do histórico
 ### Opacidade do esboço (extensão compatível da v3)
 
 Cada camada pode conter `sketch_opacity`, número finito de 0 a 1. A ausência em arquivos v3 anteriores significa 0,25; v1/v2 também iniciam com 0,25. A escrita atual grava o campo. É uma preferência de visualização por camada, copiada e incluída no histórico junto aos metadados. Ctrl aplica temporariamente `max(0.9, sketch_opacity)` na composição visual, sem mudar o valor salvo nem os pixels. Como as imagens não mudam, não há perda de dados ao abrir com um leitor v3 anterior que desconheça a preferência.
+
+
+### Cores de visualização dos esboços (extensão compatível da v3)
+
+A raiz pode conter `current_sketch_color` e `other_sketch_color`, strings RGB com exatamente seis dígitos hexadecimais, sem `#` ou alfa. Defaults quando ausentes: `42cfff` e `ffb35c`. v1/v2 também recebem esses defaults. Valores de outros tipos ou com caracteres inválidos são recusados. O escritor atual inclui os dois campos.
+
+São preferências do documento com histórico; o papel atual/demais depende da camada ativa de cada quadro exibido. A visualização substitui o RGB pela cor correspondente e conserva o alfa original multiplicado pela opacidade normal ou pelo reforço Ctrl. Os PNGs de blocos mantêm as cores originais; exportações finais não incluem referências. Leitores v3 anteriores podem ignorar essas preferências sem perder pixels.

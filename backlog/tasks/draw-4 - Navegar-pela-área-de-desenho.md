@@ -5,7 +5,7 @@ status: Done
 assignee:
   - Codex
 created_date: '2026-12-05T12:17:00Z'
-updated_date: '2026-12-05T12:33:00Z'
+updated_date: '2026-12-05T22:14:00Z'
 labels:
   - fundacao
 milestone: m-0
@@ -36,6 +36,12 @@ Inspecionar detalhes e a página inteira deve ser possível sem modificar o docu
 <!-- SECTION:PLAN:BEGIN -->
 Adicionar transformação temporária ao CanvasView: zoom ancorado no cursor de 5% a 1600%, pan com meio ou Espaço+esquerdo, ajuste e 100%. Integrar botões e atalhos sem interferir em campos e diálogos. Testar geometria, limites, resize e eventos.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Atualização por solicitação do usuário em DRAW-24: Espaço passa a iniciar/parar animação, substituindo o antigo Espaço+esquerdo. Pan permanece pelo botão do meio. O registro original da M1 é histórico.
+<!-- SECTION:NOTES:END -->
 
 ## Final Summary
 

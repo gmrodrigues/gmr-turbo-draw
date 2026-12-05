@@ -20,6 +20,10 @@ var active_frame_id := 1
 var next_frame_id := 2
 var fps := 12
 var loop := true
+const DEFAULT_CURRENT_SKETCH_COLOR := Color("42cfff")
+const DEFAULT_OTHER_SKETCH_COLOR := Color("ffb35c")
+var current_sketch_color := DEFAULT_CURRENT_SKETCH_COLOR
+var other_sketch_color := DEFAULT_OTHER_SKETCH_COLOR
 var show_all_sketches := false
 var layers: Array[Resource]:
 	get:
@@ -128,18 +132,24 @@ func composite_keys(frame_id := -1, include_sketches := false, force_sketches :=
 				keys[key] = true
 	return keys.keys()
 
-func _blend_tile(result: Image, source: Image, opacity: float) -> Image:
+func _blend_tile(result: Image, source: Image, opacity: float, tint: Variant = null) -> Image:
 	if result == null:
 		result = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
-	if opacity < 1:
+	if opacity < 1 or tint != null:
 		source = source.duplicate()
 		for y in range(TILE_SIZE):
 			for x in range(TILE_SIZE):
 				var color := source.get_pixel(x, y)
+				if tint != null:
+					color = Color(tint.r, tint.g, tint.b, color.a)
 				color.a *= opacity
 				source.set_pixel(x, y, color)
 	result.blend_rect(source, Rect2i(0, 0, TILE_SIZE, TILE_SIZE), Vector2i.ZERO)
 	return result
+
+func sketch_color_for_layer(layer: Resource, frame_id := -1) -> Color:
+	var frame := active_frame() if frame_id < 0 else find_frame(frame_id)
+	return current_sketch_color if frame != null and layer.id == frame.active_layer_id else other_sketch_color
 
 func composite_tile(key: Vector2i, frame_id := -1, include_sketches := false, force_sketches := false) -> Image:
 	var result: Image
@@ -149,7 +159,7 @@ func composite_tile(key: Vector2i, frame_id := -1, include_sketches := false, fo
 		# A sketch sits above its own layer and below the next layer.
 		# Its visibility is independent from the finished pixels below it.
 		if include_sketches and sketch_is_visible(layer, force_sketches) and layer.sketch_tiles.has(key):
-			result = _blend_tile(result, layer.sketch_tiles[key], maxf(0.9, layer.sketch_opacity) if force_sketches else layer.sketch_opacity)
+			result = _blend_tile(result, layer.sketch_tiles[key], maxf(0.9, layer.sketch_opacity) if force_sketches else layer.sketch_opacity, sketch_color_for_layer(layer, frame_id))
 	return result
 
 func composite_image(frame_id := -1) -> Image:
@@ -231,6 +241,19 @@ func set_sketch_opacity(value: float) -> void:
 		var before := _layer_snapshot()
 		active_layer().sketch_opacity = value
 		_record_layers(before)
+
+func set_sketch_color(value: Color, current: bool) -> void:
+	if not is_finite(value.r) or not is_finite(value.g) or not is_finite(value.b):
+		return
+	value = Color(clampf(value.r, 0, 1), clampf(value.g, 0, 1), clampf(value.b, 0, 1), 1)
+	if value.is_equal_approx(current_sketch_color if current else other_sketch_color):
+		return
+	var before := _frames_snapshot()
+	if current:
+		current_sketch_color = value
+	else:
+		other_sketch_color = value
+	_record_frames(before)
 
 func set_all_sketches_visible(value: bool) -> void:
 	if show_all_sketches != value:
@@ -344,7 +367,7 @@ func _frames_snapshot() -> Dictionary:
 	var entries: Array = []
 	for frame in frames:
 		entries.append({"frame": frame, "duration": frame.duration_ticks})
-	return {"entries": entries, "active": active_frame_id, "fps": fps, "loop": loop, "show_all_sketches": show_all_sketches}
+	return {"entries": entries, "active": active_frame_id, "fps": fps, "loop": loop, "show_all_sketches": show_all_sketches, "current_sketch_color": current_sketch_color, "other_sketch_color": other_sketch_color}
 
 func _restore_frames(snapshot: Dictionary) -> void:
 	frames.clear()
@@ -355,6 +378,8 @@ func _restore_frames(snapshot: Dictionary) -> void:
 	fps = snapshot.fps
 	loop = snapshot.loop
 	show_all_sketches = snapshot.show_all_sketches
+	current_sketch_color = snapshot.current_sketch_color
+	other_sketch_color = snapshot.other_sketch_color
 	layers_changed.emit()
 	frames_changed.emit()
 	animation_changed.emit()

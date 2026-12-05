@@ -127,6 +127,15 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 		if not data.get("show_all_sketches") is bool:
 			return _failure("Visibilidade global dos esboços inválida.")
 		document.show_all_sketches = data.show_all_sketches
+		for field in ["current_sketch_color", "other_sketch_color"]:
+			var fallback: Color = Document.DEFAULT_CURRENT_SKETCH_COLOR if field == "current_sketch_color" else Document.DEFAULT_OTHER_SKETCH_COLOR
+			var value: Variant = data.get(field, fallback.to_html(false))
+			if not value is String or value.length() != 6:
+				return _failure("Cor de esboço inválida.")
+			for digit in value.to_lower():
+				if digit not in "0123456789abcdef":
+					return _failure("Cor de esboço inválida.")
+			document.set(field, Color("#" + value))
 	var expected: Dictionary = {"manifest.json": true}
 	var frame_ids: Dictionary = {}
 	var layer_ids: Dictionary = {}
@@ -235,7 +244,7 @@ static func save_project(document: Resource, path: String) -> String:
 	if path.is_empty():
 		return "Escolha um caminho para salvar."
 	var data := {"format": FORMAT, "version": VERSION, "width": document.dimensions.x, "height": document.dimensions.y,
-		"active_frame_id": document.active_frame_id, "fps": document.fps, "loop": document.loop, "show_all_sketches": document.show_all_sketches, "frames": []}
+		"active_frame_id": document.active_frame_id, "fps": document.fps, "loop": document.loop, "show_all_sketches": document.show_all_sketches, "current_sketch_color": document.current_sketch_color.to_html(false), "other_sketch_color": document.other_sketch_color.to_html(false), "frames": []}
 	var count := 0
 	for frame in document.frames:
 		var frame_spec := {"id": frame.id, "duration_ticks": frame.duration_ticks, "active_layer_id": frame.active_layer_id, "layers": []}

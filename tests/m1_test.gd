@@ -11,6 +11,7 @@ func _initialize() -> void:
 	# Test windows must not take keyboard focus from a physical drawing session.
 	if DisplayServer.get_name() != "headless":
 		root.unfocusable = true
+		root.mouse_passthrough = true
 		root.unresizable = true
 		root.position = Vector2i(-4096, -4096)
 	# An embedded Window gives a real fixed-size viewport independent of WM tiling.
@@ -145,21 +146,10 @@ func run() -> void:
 	check(not canvas.panning, "Soltar botão encerra pan")
 	previous_offset = canvas.offset
 	await key(KEY_SPACE)
-	# Keep Space held while initiating a second drag.
-	var space := InputEventKey.new()
-	space.keycode = KEY_SPACE
-	space.physical_keycode = KEY_SPACE
-	space.pressed = true
-	Input.parse_input_event(space)
-	await process_frame
-	mouse_event(canvas.global_position + anchor, MOUSE_BUTTON_LEFT)
-	Input.parse_input_event(motion)
-	mouse_event(motion.position, MOUSE_BUTTON_LEFT, false)
-	space = space.duplicate()
-	space.pressed = false
-	Input.parse_input_event(space)
-	await process_frame
-	check(canvas.offset.distance_to(previous_offset + Vector2(30, 20)) < 0.01, "Espaço + arrastar desloca visualização")
+	check(app.playback.playing, "Espaço inicia prévia")
+	await key(KEY_SPACE)
+	check(not app.playback.playing, "Espaço para prévia")
+	check(canvas.offset.distance_to(previous_offset) < 0.01, "Espaço não desloca visualização")
 	check(canvas.document == original and original.dimensions == Vector2i(1920, 1080), "Navegação preserva documento")
 	await key(KEY_1)
 	check(is_equal_approx(canvas.zoom, 1.0), "1 retorna a 100%")

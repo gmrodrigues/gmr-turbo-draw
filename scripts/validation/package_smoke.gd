@@ -11,6 +11,7 @@ var events := {"frames": 0}
 func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		get_tree().root.unfocusable = true
+		get_tree().root.mouse_passthrough = true
 	call_deferred("run")
 
 func check(ok: bool, message: String) -> void:
@@ -31,6 +32,15 @@ func pointer(button: bool, pressed: bool, point: Vector2, pressure := 0.0) -> vo
 	event.position = point
 	event.global_position = point
 	Input.parse_input_event(event)
+
+func shortcut(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = pressed
+	event.alt_pressed = code == KEY_ALT and pressed
+	Input.parse_input_event(event)
+	await get_tree().process_frame
 
 func run() -> void:
 	app = get_parent()
@@ -64,6 +74,17 @@ func run() -> void:
 	await get_tree().process_frame
 	check(document.get_pixel(Vector2i(90, 64)).a > 0.9, "Entrada de ponteiro desenha no pacote")
 	check(document.undo_stack.size() == 1, "Traço gera histórico no pacote")
+	await shortcut(KEY_ALT, true)
+	check(app.canvas.alt_held and app.eraser_button.button_pressed and not app.canvas.eraser, "Alt seleciona borracha temporária no pacote")
+	var erase_point: Vector2 = app.canvas.global_position + app.canvas.offset + Vector2(90, 64) * app.canvas.zoom
+	pointer(true, true, erase_point)
+	pointer(false, true, erase_point, 1.0)
+	pointer(true, false, erase_point)
+	await get_tree().process_frame
+	check(document.get_pixel(Vector2i(90, 64)).a == 0, "Alt apaga no pacote sem mudar ferramenta anterior")
+	await shortcut(KEY_ALT, false)
+	check(not app.canvas.alt_held and app.brush_button.button_pressed, "Soltar Alt restaura pincel no pacote")
+	app.undo()
 	var control := InputEventKey.new()
 	control.keycode = KEY_CTRL
 	control.physical_keycode = KEY_CTRL
@@ -86,6 +107,9 @@ func run() -> void:
 	app.layer_panel.sketch_input.button_pressed = true
 	check(is_equal_approx(document.active_layer().sketch_opacity, 0.25), "Opacidade de esboço padrão é 25% no pacote")
 	app.layer_panel.sketch_opacity_input.value = 95
+	check(app.layer_panel.current_sketch_color_input.color.to_html(false) == "42cfff" and app.layer_panel.other_sketch_color_input.color.to_html(false) == "ffb35c", "Pacote mostra seletores azul e laranja por padrão")
+	app.layer_panel.current_sketch_color_input.color_changed.emit(Color.CYAN)
+	app.layer_panel.other_sketch_color_input.color_changed.emit(Color.ORANGE)
 	app.timeline.duplicate_button.pressed.emit()
 	await get_tree().process_frame
 	check(document.frames.size() == 2, "Timeline duplica quadro no pacote")
@@ -98,14 +122,17 @@ func run() -> void:
 	check(document.frames.size() == 2 and document.active_frame().duration_ticks == 2 and document.get_pixel(Vector2i(90, 64)).a > 0.9, "Reabertura conserva pixels, quadros e duração")
 	check(document.active_layer().sketch_visible and document.active_layer().sketch_tiles.has(Vector2i(1, 1)), "Pacote reabre esboços e preferência de visibilidade")
 	check(is_equal_approx(document.active_layer().sketch_opacity, 0.95), "Pacote reabre opacidade de esboço em 95%")
+	check(document.current_sketch_color.is_equal_approx(Color.CYAN) and document.other_sketch_color.is_equal_approx(Color.ORANGE), "Pacote reabre cores de visualização escolhidas")
 	document.select_frame(document.frames[0].id)
 	app.playback.frame_shown.connect(func(_identifier): events.frames += 1)
-	app.toggle_preview()
+	await shortcut(KEY_SPACE, true)
+	await shortcut(KEY_SPACE, false)
 	var deadline := Time.get_ticks_usec() + 250000
 	while Time.get_ticks_usec() < deadline: await get_tree().process_frame
-	check(app.playback.playing and events.frames >= 3, "Relógio real reproduz animação no pacote")
-	app.stop_preview()
-	check(app.canvas.editing_enabled, "Parar prévia restaura edição")
+	check(app.playback.playing and events.frames >= 3, "Espaço inicia animação pelo relógio real no pacote")
+	await shortcut(KEY_SPACE, true)
+	await shortcut(KEY_SPACE, false)
+	check(not app.playback.playing and app.canvas.editing_enabled, "Espaço para animação e restaura edição no pacote")
 	var sequence_path := ProjectSettings.globalize_path("user://package-sequence")
 	var Sequence = load("res://scripts/io/sequence_export.gd")
 	var exported: Dictionary = Sequence.export_sequence(document, sequence_path)

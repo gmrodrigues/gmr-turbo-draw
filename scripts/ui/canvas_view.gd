@@ -2,12 +2,14 @@ extends Control
 
 signal view_changed
 signal sketch_override_changed(active: bool)
+signal temporary_eraser_changed(active: bool)
 signal input_sample(info: Dictionary)
 signal stroke_finished
 const Stroke = preload("res://scripts/drawing/stroke.gd")
 const Document = preload("res://scripts/model/drawing_document.gd")
 var editing_enabled := true
 var ctrl_held := false
+var alt_held := false
 var preview_frame_id := -1
 var onion_enabled := false
 var onion_opacity := 0.25
@@ -135,12 +137,25 @@ func _set_ctrl(value: bool) -> void:
 	_layers_changed()
 	sketch_override_changed.emit(ctrl_held)
 
+func _set_alt(value: bool) -> void:
+	if alt_held == value:
+		return
+	alt_held = value
+	if stroke != null:
+		var point: Vector2 = stroke.previous
+		finish_stroke()
+		_start_stroke(point)
+	temporary_eraser_changed.emit(alt_held)
+
+func _erasing() -> bool:
+	return eraser or alt_held or pen_inverted or side_button
+
 func _start_stroke(point: Vector2) -> void:
 	if document == null or not editing_enabled:
 		return
 	if (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
 		stroke = Stroke.new(document, point, brush_color, brush_size, brush_opacity,
-			eraser or pen_inverted or side_button, pressure_mode, ctrl_held)
+			_erasing(), pressure_mode, ctrl_held)
 		stroke_has_samples = false
 
 func _effective_pressure() -> float:
@@ -157,6 +172,7 @@ func _sample_motion(event: InputEventMouseMotion) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		_set_ctrl(event.ctrl_pressed or ctrl_held)
+		_set_alt(event.alt_pressed or alt_held)
 		input_sample.emit({"kind": "button", "button": event.button_index, "pressed": event.pressed})
 		if event.pressed:
 			grab_focus()
@@ -171,7 +187,7 @@ func _gui_input(event: InputEvent) -> void:
 			if stroke == null:
 				zoom_at(event.position, 1.0 / 1.15)
 			accept_event()
-		elif event.button_index == MOUSE_BUTTON_MIDDLE or (event.button_index == MOUSE_BUTTON_LEFT and (Input.is_physical_key_pressed(KEY_SPACE) or panning)):
+		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			finish_stroke()
 			panning = event.pressed
 			accept_event()
@@ -199,12 +215,17 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var is_control: bool = event.keycode == KEY_CTRL or event.physical_keycode == KEY_CTRL
 		_set_ctrl(event.pressed if is_control else event.ctrl_pressed)
-	elif event is InputEventMouse and event.ctrl_pressed:
-		_set_ctrl(true)
+		var is_alt: bool = event.keycode == KEY_ALT or event.physical_keycode == KEY_ALT
+		_set_alt(event.pressed if is_alt else event.alt_pressed)
+	elif event is InputEventMouse:
+		if event.ctrl_pressed:
+			_set_ctrl(true)
+		if event.alt_pressed:
+			_set_alt(true)
 	if event is InputEventMouseMotion and stroke != null:
 		_sample_motion(event)
 		if not stroke_has_samples:
-			stroke.erase = eraser or pen_inverted or side_button
+			stroke.erase = _erasing()
 		stroke.add_point((event.position - global_position - offset) / zoom, _effective_pressure(), not stroke_has_samples)
 		stroke_has_samples = true
 		get_viewport().set_input_as_handled()
@@ -219,13 +240,12 @@ func _input(event: InputEvent) -> void:
 			panning = false
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			side_button = false
-	if event is InputEventKey and event.physical_keycode == KEY_SPACE and not event.pressed:
-		panning = false
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		finish_stroke()
 		_set_ctrl(false)
+		_set_alt(false)
 		panning = false
 		side_button = false
 		last_pressure = 0.0
