@@ -4,9 +4,47 @@ Aplicação desktop de desenho e animação 2D feita no Godot. O objetivo é des
 
 A referência Wacom representa a experiência de entrada com caneta e pressão em uma mesa conectada ao computador. O aplicativo não substitui o hardware ou seus drivers. A compatibilidade deverá ser comprovada em dispositivos reais.
 
+## Usar no navegador ou baixar
+
+- **Web:** [abrir Turbo Draw](https://gmrodrigues.github.io/gmr-turbo-draw/).
+- **Linux, Windows e macOS:** [baixar a versão contínua](https://github.com/gmrodrigues/gmr-turbo-draw/releases/tag/continuous).
+- [Execuções de build e publicação](https://github.com/gmrodrigues/gmr-turbo-draw/actions/workflows/publish.yml).
+
+Cada push em `main` executa os testes e publica a versão web no GitHub Pages e os pacotes em `continuous`. Tags `v*` geram releases versionadas. Linux recebe AppImage x86_64 e tar.xz; Windows, ZIP x86_64 com `.exe`; macOS, ZIP universal com `.app`. AppImage é um formato exclusivo de Linux. Os pacotes não possuem assinatura comercial; no macOS, pode ser necessário liberar o aplicativo em Privacidade e Segurança. A execução automatizada desktop cobre Linux; Windows e macOS precisam de validação nativa.
+
+A versão web requer WebAssembly e WebGL 2.0. Abrir/importar usa o seletor do navegador; salvar/exportar baixa o arquivo para seu computador. Sequências PNG são baixadas em ZIP. Salve uma cópia `.tdraw` para guardar seu trabalho. Não há envio dos desenhos para um servidor. Atalhos reservados pelo navegador e pressão da caneta podem variar entre sistemas; para desenho prolongado, use o pacote desktop.
+
+## Comece aqui
+
+Execute `./bin/draw.sh` (Godot 4.7.2 no PATH) ou `launch.sh` no pacote Linux. Ao abrir, o **guia básico** apresenta os controles: escolha **Fechar guia** para trabalhar ou **Fazer tutorial** para praticar. Reabra por **Ajuda · F1**. O guia inclui os créditos: **Glauber Machado Rodrigues, 2026 — Dedicado aos meus filhos Eduardo e Guilherme.**
+
+1. Crie um **Novo documento**, informe as dimensões em pixels e escolha **Criar documento**.
+2. Escolha cor, tamanho e opacidade. Desenhe com caneta ou mouse; a pressão pode controlar tamanho ou opacidade do traço.
+3. Use os modos abaixo na camada e no quadro selecionados. Segure a tecla enquanto desenha e solte para voltar ao traço.
+
+| Modo | Como usar | Resultado |
+| --- | --- | --- |
+| Esboço | Segure **Ctrl** | Referência separada, azul na camada atual e laranja nas demais; não sai no PNG |
+| Traço | Desenhe sem modificadores | Contornos e desenho principal |
+| Pintura | Segure **Shift** | Cor sempre por baixo dos traços; toque leve fino, pressão alta ampla |
+| Sombra / brilho | Segure **Tab** | Máscara acima da arte: tom mais escuro sombreia, mais claro ilumina; preserva matiz e transparência |
+| Borracha temporária | Segure **Alt**, combinado com o modo desejado | Apaga apenas a subcamada em uso; soltar restaura a ferramenta selecionada |
+
+A sombra usa a média entre o valor HSV da cor abaixo e o valor do tom escolhido, misturada pela opacidade. Não cria pixels nas áreas transparentes. A ordem em cada camada é **pintura → traço → sombra → esboço**. Ctrl tem prioridade sobre Tab e Shift. As duas caixas de exibir esboços começam marcadas; a referência usa 25% de opacidade e pelo menos 90% enquanto Ctrl estiver pressionado.
+
+**Navegação e histórico:** roda para zoom, botão do meio para arrastar, **F** para ajustar, **1** para 100%, **Ctrl+Z** para desfazer e **Ctrl+Y** para refazer. **B/E** selecionam pincel/borracha.
+
+**Camadas e animação:** adicione e selecione camadas no painel direito. Na timeline, crie ou duplique quadros, ajuste duração e FPS e ative onion skin para ver quadros vizinhos. **Espaço** inicia e para a animação.
+
+**Arquivos:** **Ctrl+S** salva o projeto editável `.tdraw`; **Ctrl+O** abre um projeto. Pelo menu Arquivo, importe PNG como camada ou exporte o quadro/uma sequência PNG. Os esboços são referências e ficam fora da exportação.
+
+### Tutorial de subcamadas
+
+Em **Ajuda → Fazer tutorial**, uma folha de treino independente acompanha quatro exercícios: criar um esboço com Ctrl, desenhar o traço, pintar por baixo com Shift e sombrear com Tab. Cada etapa libera **Próxima etapa** depois de um gesto no modo correto. É possível ajustar tamanho e cor, praticar mais ou sair a qualquer momento. Ao concluir, o guia reaparece. A folha de treino é temporária e não altera nem substitui o documento aberto.
+
 ## Estado atual
 
-M1, M2 e M3 implementadas: interface Godot, desenho com pressão e histórico, camadas, projetos editáveis e intercâmbio PNG. O Backlog.md registra tarefas, critérios de aceite, dependências e evidências. Não há prazo ou plataforma final de distribuição definidos.
+M1 a M4 implementadas: interface Godot, desenho com pressão e histórico, camadas, projetos editáveis e intercâmbio PNG. O Backlog.md registra tarefas, critérios de aceite, dependências e evidências. Não há prazo ou plataforma final de distribuição definidos.
 
 ## Milestones
 
@@ -85,7 +123,7 @@ O quadriculado representa a transparência e o fundo escuro representa o espaço
 | 1 ou botão 100% | Um pixel do documento por pixel da visualização |
 | Arquivo → Sair | Encerrar a aplicação |
 
-Os atalhos de navegação não atuam durante o diálogo. Navegação não altera o documento. Pincel, borracha e cores estão descritos na seção M2; camadas e arquivos estão descritos na seção M3 e animação permanece planejada na M4.
+Os atalhos de navegação não atuam durante o diálogo. Navegação não altera o documento. Pincel, borracha e cores estão descritos na seção M2; camadas e arquivos estão descritos na seção M3 e animação está disponível na timeline.
 
 ### Verificar a aplicação
 
@@ -203,9 +241,9 @@ Logo abaixo de **Camada visível**:
 - **Exibir esboço da camada** mantém visível o esboço daquela camada.
 - **Exibir todos os esboços** mostra os esboços de todas as camadas do quadro exibido, em todos os quadros ao navegar/reproduzir.
 
-Enquanto Ctrl estiver pressionado, todos os esboços do quadro aparecem temporariamente, mesmo com os checkboxes desmarcados. Soltar Ctrl restaura as preferências; perder o foco da janela também remove esse estado temporário. Cada esboço fica acima de sua camada e abaixo da próxima na pilha, com visibilidade independente dos pixels finais. Os esboços começam ocultos.
+Enquanto Ctrl estiver pressionado, todos os esboços do quadro aparecem temporariamente, mesmo com os checkboxes desmarcados. Soltar Ctrl restaura as preferências; perder o foco da janela também remove esse estado temporário. Cada esboço fica acima de sua camada e abaixo da próxima na pilha, com visibilidade independente dos pixels finais. As opções **Exibir esboço da camada** e **Exibir todos os esboços** começam marcadas em novos documentos e camadas. Projetos salvos mantêm suas preferências.
 
-Pressionar/soltar Ctrl no meio de um gesto muda o destino a partir daquele ponto; cada trecho contínuo no mesmo canal gera um item de histórico. Esboços, preferências, exclusão e duplicação participam de desfazer/refazer. Duplicar um quadro copia os esboços independentemente; criar um quadro vazio não copia os pixels. O salvamento v3 preserva todos os canais e preferências. Ctrl temporário não é salvo. **PNG, sequência PNG e onion skin usam apenas o desenho final**; esboços aparecem na visualização conforme os controles.
+Pressionar/soltar Ctrl no meio de um gesto muda o destino a partir daquele ponto; cada trecho contínuo no mesmo canal gera um item de histórico. Esboços, preferências, exclusão e duplicação participam de desfazer/refazer. Duplicar um quadro copia os esboços independentemente; criar um quadro vazio não copia os pixels. O salvamento v4 preserva todos os canais e preferências. Ctrl temporário não é salvo. **PNG, sequência PNG e onion skin usam apenas o desenho final**; esboços aparecem na visualização conforme os controles.
 
 Validação automatizada e capturas em [esboços](docs/validation/SKETCHES.md).
 
@@ -219,3 +257,11 @@ Nas opções de esboço, os seletores **Esboço atual** e **Outros esboços** co
 **Alt** ativa a borracha temporariamente e destaca o botão correspondente. Soltar retorna à ferramenta que estava selecionada, inclusive se já era a borracha. **Ctrl+Alt** apaga apenas o esboço. A troca também funciona no meio de um gesto, com histórico por trecho; perder o foco restaura a ferramenta selecionada. **Espaço** inicia/para a animação, sem interferir na digitação ou nos diálogos. Para deslocar a página, use o botão do meio.
 
 Validação das cores e atalhos em [controles do editor](docs/validation/EDITOR_CONTROLS.md).
+
+### Traço, pintura e sombra
+
+Cada camada de cada quadro contém traço, pintura, sombra e esboço independentes. Sem modificador, o pincel desenha no **traço**. Segure **Shift** para pintar por baixo: o diâmetro da pintura é `4 × tamanho × pressão²`, enquanto o traço no modo de pressão por tamanho usa `tamanho × pressão`. A pintura sempre usa pressão no tamanho, além da opacidade escolhida.
+
+Segure **Tab** para desenhar a máscara de sombra com a cor atual. Ela preserva matiz, saturação e alfa da arte abaixo e ajusta seu valor HSV para `(valor abaixo + valor do tom escolhido) / 2`; a opacidade mistura esse resultado proporcionalmente. Um tom mais claro ilumina, um mais escuro sombreia. Não cria tinta em áreas transparentes. A sombra afeta pintura/traço da própria camada e toda a arte das camadas inferiores; camadas superiores ficam acima desse efeito.
+
+**Alt+Shift** apaga pintura; **Alt+Tab** apaga a máscara de sombra e revela a arte original. Ctrl tem prioridade (esboço), depois Tab (sombra), depois Shift (pintura). Soltar o modificador volta ao traço; mudanças durante um gesto separam o histórico por trecho. Duplicação, undo/redo, salvamento e exportação incluem as novas subcamadas. Arquivos v1–v3 abrem com a arte existente no traço.

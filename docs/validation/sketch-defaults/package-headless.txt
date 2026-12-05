@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Viewport do teste tem 1280×800
+PASS Runtime exportado sem editor
+PASS Entrada de ponteiro desenha no pacote
+PASS Traço gera histórico no pacote
+PASS Alt seleciona borracha temporária no pacote
+PASS Alt apaga no pacote sem mudar ferramenta anterior
+PASS Soltar Alt restaura pincel no pacote
+PASS Ctrl desenha em esboço separado no pacote
+PASS Soltar Ctrl mantém as duas opções de esboço ativas por padrão
+PASS Opacidade de esboço padrão é 25% no pacote
+PASS Pacote mostra seletores azul e laranja por padrão
+PASS Timeline duplica quadro no pacote
+PASS Pacote salva projeto editável
+PASS Pacote reabre projeto editável
+PASS Reabertura conserva pixels, quadros e duração
+PASS Pacote reabre esboços e preferência de visibilidade
+PASS Pacote reabre opacidade de esboço em 95%
+PASS Pacote reabre cores de visualização escolhidas
+PASS Espaço inicia animação pelo relógio real no pacote
+PASS Espaço para animação e restaura edição no pacote
+PASS Pacote exporta sequência PNG
+PASS PNG exportado conserva dimensões e desenho
+PASS Sequência do pacote exclui esboço visível
+RESULT PACKAGE: 23 checks, 0 failures
+PACKAGE_VALIDATED: /home/glauber/gmrodrigues.github.com/gmr-turbo-draw/dist/turbo-draw-linux-x86_64.tar.xz

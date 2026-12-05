@@ -1,0 +1,134 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.2.7-arch1.1 - Compatibility - Using Device: AMD - AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.4-arch1-2)
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Novo documento inicia com ambas as opções de esboço marcadas
+PASS Esboço mantém pixels finais intactos
+PASS Esboço participa de alterações e orçamento do histórico
+PASS Esboço oculto não aparece normalmente
+PASS Override mostra esboço oculto
+PASS Undo remove somente esboço
+PASS Redo restaura esboço
+PASS Visibilidade individual mostra o esboço
+PASS Visibilidade individual tem undo
+PASS Esboço é composto acima da própria camada
+PASS Nova camada inicia com esboço visível
+PASS Camada superior cobre esboço da inferior
+PASS Preferência individual é independente por camada
+PASS Exibir todos sobrepõe preferências sem alterá-las
+PASS Undo global preserva preferências individuais
+PASS Ctrl pode esboçar e mostrar esboço de camada final oculta
+PASS Borracha de esboço remove só o esboço
+PASS Undo da borracha restaura esboço
+PASS Duplicação copia esboços
+PASS Pixels de esboço duplicados são independentes
+PASS Undo mantém quadro e canal alvo mesmo após seleção
+PASS Excluir/restaurar camada conserva esboço
+PASS Excluir/restaurar quadro conserva esboço
+PASS Quadro vazio não herda pixels de esboço
+PASS Projeto salva esboços de vários quadros/camadas
+PASS Reabertura preserva esboços e preferências byte a byte
+PASS Escrita declara versão 4 para evitar perda em leitores antigos
+PASS Recusa visibilidade de esboço inválida
+PASS Recusa caminho de esboço fora do formato
+PASS Recusa preferência global inválida
+PASS Projeto v2 abre com canal de esboço vazio
+PASS Projeto v1 continua abrindo
+PASS PNG exporta mesmo com todos os esboços visíveis
+PASS PNG não inclui esboços
+PASS Sequência exporta projetos com esboços
+PASS Sequência inteira contém apenas desenhos finais
+PASS Esboço preserva pressão na opacidade
+PASS Esboço preserva pressão no tamanho
+PASS Limite total de blocos inclui canal final e esboço
+PASS Excesso de blocos não publica arquivo parcial
+PASS Esboço nas bordas preserva recorte e PNGs parciais
+PASS Interface inicia com as duas caixas de esboço marcadas
+PASS Checkboxes estão imediatamente abaixo de Camada visível
+PASS Ctrl e ponteiro reais desenham no esboço
+PASS Ctrl é override temporário, não altera checkboxes
+PASS Soltar Ctrl oculta esboços e limpa texturas temporárias
+PASS Checkbox individual altera camada ativa
+PASS Checkbox global ativa todos os esboços
+PASS Sem Ctrl desenha somente pixels finais
+PASS Ctrl com borracha preserva desenho final
+PASS Pressionar Ctrl durante traço muda destino sem pintar original
+PASS Soltar Ctrl durante traço volta ao desenho final
+PASS Perda de foco remove override Ctrl e encerra gesto
+PASS Entrada Ctrl pode esboçar camada final oculta
+PASS Entrada Ctrl respeita camada ativa
+PASS Entrada Ctrl respeita quadro ativo
+PASS Ctrl renderiza esboços de todas as camadas
+PASS Soltar Ctrl restaura ocultação na imagem renderizada
+PASS Checkbox individual renderiza apenas esboço da camada escolhida
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Controles preservam área útil na janela mínima
+PASS Esboço inicia com opacidade 25%
+PASS Opacidade normal respeita 0%
+PASS Ctrl usa max(90%, 0%)
+PASS Opacidade normal respeita 25%
+PASS Ctrl usa max(90%, 25%)
+PASS Opacidade normal respeita 90%
+PASS Ctrl usa max(90%, 90%)
+PASS Opacidade normal respeita 95%
+PASS Ctrl usa max(90%, 95%)
+PASS Opacidade normal respeita 100%
+PASS Ctrl usa max(90%, 100%)
+PASS Opacidade de exibição não altera pixels do esboço
+PASS Opacidade de esboço tem undo
+PASS Opacidade de esboço tem redo
+PASS Duplicação preserva opacidade do esboço
+PASS Opacidade de cópia é independente
+PASS Salva opacidades de esboço por quadro
+PASS Reabre todas as opacidades do esboço
+PASS Recusa opacidade de esboço inválida: -0.1
+PASS Recusa opacidade de esboço inválida: 1.1
+PASS Recusa opacidade de esboço inválida: 95
+PASS Recusa opacidade de esboço inválida: true
+PASS Projetos v3 anteriores sem opacidade usam 25%
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Controle ajusta opacidade da camada ativa
+PASS Renderização mostra esboço a 25%
+PASS Ctrl não altera o valor configurado no controle
+PASS Medidor mostra reforço temporário em 90%
+PASS Renderização com Ctrl sobe de 25% para 90%
+PASS Soltar Ctrl restaura 25% na renderização
+PASS Soltar Ctrl oculta indicador temporário
+PASS Renderização com Ctrl preserva 95% configurado
+PASS Medidor preserva valor acima de 90%
+PASS Soltar Ctrl mantém preferência em 95%
+PASS Cor padrão do esboço atual é azul-claro vivo
+PASS Cor padrão dos demais é laranja-claro vivo
+PASS Esboço não ativo usa cor dos outros
+PASS Esboço ativo usa azul com alfa preservado
+PASS Selecionar outra camada troca os papéis das cores
+PASS Ctrl usa cor atual escolhida e opacidade 90%
+PASS Ctrl usa cor dos demais escolhida
+PASS Seletores não alteram os pixels do esboço
+PASS Undo restaura cor anterior dos outros esboços
+PASS Redo restaura cor escolhida
+PASS Cores acompanham navegação e duplicação de quadros
+PASS Salva cores de visualização
+PASS Reabre cores, preferências e pixels
+PASS Recusa cor de esboço inválida: xyzxyz
+PASS Recusa cor de esboço inválida: #123456
+PASS Recusa cor de esboço inválida: 12345
+PASS Recusa cor de esboço inválida: 12345678
+PASS Recusa cor de esboço inválida: -12345
+PASS Recusa cor de esboço inválida: +12345
+PASS Recusa cor de esboço inválida: 12 345
+PASS Recusa cor de esboço inválida: 12
+PASS Recusa cor de esboço inválida: true
+PASS Projeto v3 anterior recebe cores padrão
+PASS Tingimento preserva alfa parcial e opacidade normal/Ctrl
+PASS Cores de referência não aparecem no PNG final
+PASS Sequência exclui os esboços de cores escolhidas
+PASS Dois seletores de cor estão no painel de esboço
+PASS Seletores preservam controle separado da opacidade
+PASS Seletores atualizam as duas cores pela interface
+PASS Painel reflete a cor selecionada
+PASS Seletores seguem bloqueio de edição durante prévia
+PASS Renderização distingue azul atual de laranja dos outros com Ctrl
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Seletores mantêm área de desenho na janela mínima
+RESULT SKETCH: 130 checks, 0 failures

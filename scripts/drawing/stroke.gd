@@ -5,6 +5,7 @@ var document: Resource
 var layer: Resource
 var frame_id: int
 var sketch := false
+var plane := "line"
 var target_tiles: Dictionary
 var color: Color
 var diameter: float
@@ -17,18 +18,21 @@ var before: Dictionary = {}
 var coverage: Dictionary = {}
 var modified: Dictionary = {}
 
-func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: float, brush_opacity: float, erasing: bool, mode: int, sketch_target := false) -> void:
+func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: float, brush_opacity: float, erasing: bool, mode: int, sketch_target := false, plane_target := "line") -> void:
 	document = target
 	layer = target.active_layer()
 	sketch = sketch_target
-	target_tiles = layer.sketch_tiles if sketch else layer.tiles
+	plane = "sketch" if sketch else plane_target
+	target_tiles = layer.plane_tiles(plane)
 	frame_id = target.active_frame_id
 	previous = point
 	color = brush_color
 	diameter = clampf(brush_size, 1, 128)
+	if plane == "paint":
+		diameter *= 4.0
 	opacity = clampf(brush_opacity, 0, 1) * color.a
 	erase = erasing
-	pressure_mode = mode
+	pressure_mode = 1 if plane == "paint" else mode
 
 func add_point(point: Vector2, pressure: float, first := false) -> void:
 	if not sketch and not layer.visible:
@@ -45,7 +49,7 @@ func add_point(point: Vector2, pressure: float, first := false) -> void:
 		var end_point := previous.lerp(point, end)
 		var minimum_size := diameter
 		if pressure_mode == 1:
-			minimum_size *= minf(previous_pressure, effective)
+			minimum_size *= _size_pressure(minf(previous_pressure, effective))
 		var spacing := maxf(0.5, minimum_size * 0.2)
 		var steps := maxi(1, ceili(start_point.distance_to(end_point) / spacing))
 		for i in range(steps + 1):
@@ -76,8 +80,12 @@ func _clip_segment(from: Vector2, to: Vector2) -> Array:
 				return []
 	return [low, high]
 
+func _size_pressure(pressure: float) -> float:
+	# Keep light strokes precise; reserve the broad footprint for firm pressure.
+	return pressure * pressure if plane == "paint" else pressure
+
 func _stamp(center: Vector2, pressure: float) -> void:
-	var radius := maxf(0.5, diameter * (pressure if pressure_mode == 1 else 1.0) / 2.0)
+	var radius := maxf(0.5, diameter * (_size_pressure(pressure) if pressure_mode == 1 else 1.0) / 2.0)
 	var strength := opacity * (pressure if pressure_mode == 2 else 1.0)
 	if strength <= 0:
 		return
@@ -123,5 +131,5 @@ func finish() -> void:
 			continue
 		changed_before[key] = before[key]
 		after[key] = target_tiles[key].duplicate() if target_tiles.has(key) else null
-	document.record_stroke(changed_before, after, layer.id, frame_id, sketch)
+	document.record_stroke(changed_before, after, layer.id, frame_id, sketch, plane)
 	document.pixels_changed.emit(before.keys())

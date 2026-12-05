@@ -1,4 +1,4 @@
-# Projeto Turbo Draw `.tdraw`, versões 1, 2 e 3
+# Projeto Turbo Draw `.tdraw`, versões 1, 2, 3 e 4
 
 Um arquivo `.tdraw` é um ZIP padrão com manifesto JSON UTF-8 e imagens PNG de blocos. Não usa a desserialização de Resources ou scripts. A abertura nunca extrai caminhos para o sistema de arquivos; somente entradas declaradas e canônicas são lidas pelo ZIPReader.
 
@@ -109,3 +109,9 @@ Cada camada pode conter `sketch_opacity`, número finito de 0 a 1. A ausência e
 A raiz pode conter `current_sketch_color` e `other_sketch_color`, strings RGB com exatamente seis dígitos hexadecimais, sem `#` ou alfa. Defaults quando ausentes: `42cfff` e `ffb35c`. v1/v2 também recebem esses defaults. Valores de outros tipos ou com caracteres inválidos são recusados. O escritor atual inclui os dois campos.
 
 São preferências do documento com histórico; o papel atual/demais depende da camada ativa de cada quadro exibido. A visualização substitui o RGB pela cor correspondente e conserva o alfa original multiplicado pela opacidade normal ou pelo reforço Ctrl. Os PNGs de blocos mantêm as cores originais; exportações finais não incluem referências. Leitores v3 anteriores podem ignorar essas preferências sem perder pixels.
+
+## Manifesto v4: subcamadas
+
+A escrita passa a v4 para impedir abertura incompleta em leitores antigos. Mantém campos de v3, com `tiles` para o traço e dois arrays obrigatórios por camada: `paint_tiles` e `shadow_tiles`. Seus caminhos canônicos são `frames/<frame>/layers/<layer>/paint/<x>_<y>.png` e `frames/<frame>/layers/<layer>/shadow/<x>_<y>.png`. Compartilham o limite global de blocos, validação PNG, coordenadas e memória. v1–v3 continuam aceitos, recebendo pintura/sombra vazias.
+
+Ordem por camada: pintura, traço, máscara de sombra, esboço opcional. A máscara usa RGB para armazenar o tom e alfa para cobertura. A composição altera apenas o valor HSV da arte já composta abaixo: interpolar entre valor original e média com o tom, usando alfa da máscara × opacidade da camada. Alfa original, matiz e saturação são preservados.

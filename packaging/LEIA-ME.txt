@@ -36,3 +36,6 @@ Código, instruções de build e validações:
 https://github.com/gmrodrigues/gmr-turbo-draw
 Runtime: Godot 4.7.2, licença MIT em GODOT-LICENSE.txt; avisos em GODOT-COPYRIGHT.txt.
 Licenças de componentes do engine: https://godotengine.org/license/
+
+Shift: pintura sob o traço (pincel maior com pressão).
+Tab: sombra/brilho pelo valor da cor atual. Alt combinado apaga só a subcamada.

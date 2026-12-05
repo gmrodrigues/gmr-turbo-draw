@@ -6,6 +6,7 @@ const LayerPanel = preload("res://scripts/ui/layer_panel.gd")
 const FileWorkflow = preload("res://scripts/ui/file_workflow.gd")
 const Timeline = preload("res://scripts/ui/timeline.gd")
 const Playback = preload("res://scripts/animation/playback.gd")
+const HelpGuide = preload("res://scripts/ui/help_guide.gd")
 const CanvasView = preload("res://scripts/ui/canvas_view.gd")
 var canvas: Control
 var document_info: Label
@@ -29,6 +30,7 @@ var layer_panel: VBoxContainer
 var files: Node
 var timeline: VBoxContainer
 var playback: Node
+var help_guide: Node
 
 func _ready() -> void:
 	Input.use_accumulated_input = false
@@ -75,6 +77,7 @@ func _ready() -> void:
 	menus.add_child(button("Novo documento", show_new_document))
 	menus.add_child(button("Ajustar · F", fit_canvas))
 	menus.add_child(button("100% · 1", reset_canvas))
+	menus.add_child(button("Ajuda · F1", func(): help_guide.show_guide()))
 	zoom_info = label("—", 14)
 	menus.add_child(zoom_info)
 	var body := HBoxContainer.new()
@@ -121,7 +124,7 @@ func _ready() -> void:
 	tools.add_child(pressure_input)
 	tools.add_spacer(false)
 	tools.add_child(label("NAVEGAÇÃO", 13))
-	tools.add_child(label("Roda: zoom\nMeio: pan\nEspaço: ▶ / ■\nF: ajustar · 1: 100%", 13))
+	tools.add_child(label("Ctrl: esboço · Alt: borracha\nShift: pintura · Tab: sombra\nRoda: zoom · Meio: pan\nEspaço: ▶ / ■\nF: ajustar · 1: 100%", 13))
 	canvas = CanvasView.new()
 	canvas.name = "CanvasView"
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -178,11 +181,20 @@ func _ready() -> void:
 	files = FileWorkflow.new()
 	add_child(files)
 	files.setup(self)
+	help_guide = HelpGuide.new()
+	add_child(help_guide)
+	help_guide.setup(self)
+	call_deferred("_show_startup_guide")
 	_update_history()
 	if "--self-test" in OS.get_cmdline_user_args():
 		add_child(load("res://scripts/validation/package_smoke.gd").new())
 	if "--pen-test" in OS.get_cmdline_user_args():
 		call_deferred("_start_pen_test")
+
+func _show_startup_guide() -> void:
+	# Embedded test editors are not the launched application scene.
+	if get_tree().current_scene == self and "--self-test" not in OS.get_cmdline_user_args() and "--pen-test" not in OS.get_cmdline_user_args():
+		help_guide.show_guide()
 
 func label(text: String, font_size: int) -> Label:
 	var item := Label.new()
@@ -262,7 +274,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
 		return
-	if (event.keycode == KEY_ENTER or event.keycode == KEY_SPACE) and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+	if event.keycode == KEY_F1:
+		help_guide.show_guide()
+	elif (event.keycode == KEY_ENTER or event.keycode == KEY_SPACE) and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 		toggle_preview()
 	elif event.ctrl_pressed and event.keycode == KEY_S:
 		if event.shift_pressed:

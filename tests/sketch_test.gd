@@ -45,7 +45,9 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(temp_dir))
 	var document := fresh()
 	var bottom: Resource = document.active_layer()
-	check(bottom.sketch_tiles.is_empty() and not bottom.sketch_visible and not document.show_all_sketches, "Novo documento tem esboços vazios e ocultos")
+	check(bottom.sketch_tiles.is_empty() and bottom.sketch_visible and document.show_all_sketches, "Novo documento inicia com ambas as opções de esboço marcadas")
+	document.show_all_sketches = false
+	bottom.sketch_visible = false
 	draft(document, Vector2(40, 40))
 	check(document.get_pixel(Vector2i(40, 40)).a == 0 and sketch_pixel(bottom, Vector2i(40, 40)).r > 0.99, "Esboço mantém pixels finais intactos")
 	check(document.is_modified() and document.history_bytes > 0, "Esboço participa de alterações e orçamento do histórico")
@@ -63,6 +65,8 @@ func run() -> void:
 	paint(document, Vector2(40, 40), Vector2(40, 40), Color.BLUE, 20)
 	check(same_color(composed(document, Vector2i(40, 40)), Color.BLUE.blend(tint_color(document, 0.25))), "Esboço é composto acima da própria camada")
 	var upper: Resource = document.add_layer()
+	check(upper.sketch_visible, "Nova camada inicia com esboço visível")
+	upper.sketch_visible = false
 	paint(document, Vector2(40, 40), Vector2(40, 40), Color.GREEN, 20)
 	check(composed(document, Vector2i(40, 40)).g > 0.99, "Camada superior cobre esboço da inferior")
 	draft(document, Vector2(100, 40), Color.BLUE)
@@ -109,7 +113,7 @@ func run() -> void:
 	for name in reader.get_files():
 		if name.ends_with(".png"): blocks[name] = reader.read_file(name)
 	reader.close()
-	check(metadata.version == 3, "Escrita declara versão 3 para evitar perda em leitores antigos")
+	check(metadata.version == 4, "Escrita declara versão 4 para evitar perda em leitores antigos")
 	var invalid := metadata.duplicate(true)
 	invalid.frames[0].layers[0].sketch_visible = "sim"
 	var broken := temp_dir.path_join("broken.tdraw")
@@ -163,6 +167,9 @@ func run() -> void:
 	await process_frame
 	var ui_doc := fresh()
 	app.install_document(ui_doc, "")
+	check(app.layer_panel.sketch_input.button_pressed and app.layer_panel.all_sketches_input.button_pressed, "Interface inicia com as duas caixas de esboço marcadas")
+	ui_doc.set_all_sketches_visible(false)
+	ui_doc.set_sketch_visible(false)
 	await process_frame
 	var panel = app.layer_panel
 	check(panel.sketch_input.get_index() == panel.visible_input.get_index() + 1 and panel.all_sketches_input.get_index() == panel.visible_input.get_index() + 2, "Checkboxes estão imediatamente abaixo de Camada visível")
@@ -226,8 +233,11 @@ func run() -> void:
 	# Colored references used to inspect actual renderer and visibility transitions.
 	var hidden_reference: Image
 	var visual := fresh()
+	visual.show_all_sketches = false
+	visual.active_layer().sketch_visible = false
 	draft(visual, Vector2(40, 40), Color.RED)
 	visual.add_layer()
+	visual.active_layer().sketch_visible = false
 	draft(visual, Vector2(100, 40), Color.BLUE)
 	app.install_document(visual, "")
 	await process_frame
@@ -299,6 +309,7 @@ func run() -> void:
 	panel.sketch_opacity_input.value = 25
 	await process_frame
 	check(is_equal_approx(opacity_doc.active_layer().sketch_opacity, 0.25), "Controle ajusta opacidade da camada ativa")
+	opacity_doc.set_all_sketches_visible(false)
 	opacity_doc.set_sketch_visible(false)
 	var background: Image
 	if DisplayServer.get_name() != "headless": background = await rendered()

@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.2.7-arch1.1 - Compatibility - Using Device: AMD - AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.4-arch1-2)
+
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Guia cabe na janela mínima
+PASS Ajuda abre guia básico
+PASS Guia inclui autor, ano e dedicação aos filhos
+PASS Guia ensina todos os modificadores
+PASS F1 reabre ajuda
+PASS Tutorial cabe na janela mínima
+PASS Tutorial abre folha independente do documento
+PASS Tutorial começa no esboço e exige prática
+PASS Não avança sem fazer exercício
+PASS Modo errado não libera etapa de esboço
+PASS Gesto correto libera etapa: sketch
+PASS Gesto correto libera etapa: line
+PASS Gesto correto libera etapa: paint
+PASS Gesto correto libera etapa: shadow
+PASS Conclusão retorna ao guia
+PASS Tutorial preserva desenho, histórico e caminho do projeto
+PASS Reiniciar tutorial cria treino vazio
+PASS Sair do tutorial preserva documento original
+RESULT GUIDE: 19 checks, 0 failures

@@ -3,7 +3,7 @@ extends RefCounted
 const Document = preload("res://scripts/model/drawing_document.gd")
 const Layer = preload("res://scripts/model/drawing_layer.gd")
 const FORMAT := "gmr-turbo-draw"
-const VERSION := 3
+const VERSION := 4
 const MAX_ARCHIVE_BYTES := 256 * 1024 * 1024
 const MAX_MANIFEST_BYTES := 4 * 1024 * 1024
 const MAX_TILES := 16384
@@ -50,7 +50,7 @@ static func _zip_entries(path: String) -> Dictionary:
 	var count := tail.decode_u16(end + 10)
 	var size := tail.decode_u32(end + 12)
 	var offset := tail.decode_u32(end + 16)
-	if count < 1 or count > MAX_TILES + Document.MAX_FRAMES * (Document.MAX_LAYERS * 2 + 2) + 2 or tail.decode_u16(end + 8) != count or size > 8 * 1024 * 1024 or offset + size > length - tail.size() + end:
+	if count < 1 or count > MAX_TILES + Document.MAX_FRAMES * (Document.MAX_LAYERS * 4 + 2) + 2 or tail.decode_u16(end + 8) != count or size > 8 * 1024 * 1024 or offset + size > length - tail.size() + end:
 		return _failure("Estrutura ou limites do projeto inválidos.")
 	file.seek(offset)
 	var central := file.get_buffer(size)
@@ -99,7 +99,7 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 	if parser.parse(reader.read_file("manifest.json").get_string_from_utf8()) != OK or not parser.data is Dictionary:
 		return _failure("Manifesto JSON inválido.")
 	var data: Dictionary = parser.data
-	if data.get("format") != FORMAT or not _integer(data.get("version")) or (data.version != 1 and data.version != 2 and data.version != VERSION):
+	if data.get("format") != FORMAT or not _integer(data.get("version")) or (data.version != 1 and data.version != 2 and data.version != 3 and data.version != VERSION):
 		return _failure("Formato ou versão de projeto não suportado.")
 	if not _integer(data.get("width")) or not _integer(data.get("height")) or data.width < 1 or data.height < 1 or data.width > Document.MAX_DIMENSION or data.height > Document.MAX_DIMENSION:
 		return _failure("Dimensões do projeto inválidas.")
@@ -191,6 +191,14 @@ static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Reso
 			error = _read_tiles(spec.sketch_tiles, layer.sketch_tiles, document, reader, entries, expected, totals, base + "sketch/")
 			if not error.is_empty():
 				return error
+		if version >= 4:
+			for plane in ["paint", "shadow"]:
+				var field: String = plane + "_tiles"
+				if not spec.get(field) is Array:
+					return "Subcamada inválida."
+				error = _read_tiles(spec[field], layer.plane_tiles(plane), document, reader, entries, expected, totals, base + plane + "/")
+				if not error.is_empty():
+					return error
 		frame.layers.append(layer)
 	if not _integer(frame_spec.get("active_layer_id")) or frame_spec.active_layer_id < 1 or frame_spec.active_layer_id > 2147483647 or not local_ids.has(int(frame_spec.active_layer_id)):
 		return "Camada ativa inválida."
@@ -249,13 +257,17 @@ static func save_project(document: Resource, path: String) -> String:
 	for frame in document.frames:
 		var frame_spec := {"id": frame.id, "duration_ticks": frame.duration_ticks, "active_layer_id": frame.active_layer_id, "layers": []}
 		for layer in frame.layers:
-			var spec := {"id": layer.id, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible, "sketch_opacity": layer.sketch_opacity, "tiles": [], "sketch_tiles": []}
+			var spec := {"id": layer.id, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible, "sketch_opacity": layer.sketch_opacity, "tiles": [], "sketch_tiles": [], "paint_tiles": [], "shadow_tiles": []}
 			for key in layer.tiles:
 				count += 1
 				spec.tiles.append({"x": key.x, "y": key.y, "file": "frames/%d/layers/%d/%d_%d.png" % [frame.id, layer.id, key.x, key.y]})
 			for key in layer.sketch_tiles:
 				count += 1
 				spec.sketch_tiles.append({"x": key.x, "y": key.y, "file": "frames/%d/layers/%d/sketch/%d_%d.png" % [frame.id, layer.id, key.x, key.y]})
+			for plane in ["paint", "shadow"]:
+				for key in layer.plane_tiles(plane):
+					count += 1
+					spec[plane + "_tiles"].append({"x": key.x, "y": key.y, "file": "frames/%d/layers/%d/%s/%d_%d.png" % [frame.id, layer.id, plane, key.x, key.y]})
 			frame_spec.layers.append(spec)
 		data.frames.append(frame_spec)
 	if count > MAX_TILES:
@@ -279,6 +291,13 @@ static func save_project(document: Resource, path: String) -> String:
 				error = _put(writer, "frames/%d/layers/%d/sketch/%d_%d.png" % [frame.id, layer.id, key.x, key.y], layer.sketch_tiles[key].save_png_to_buffer())
 				if error != OK:
 					break
+			for plane in ["paint", "shadow"]:
+				if error != OK:
+					break
+				for key in layer.plane_tiles(plane):
+					error = _put(writer, "frames/%d/layers/%d/%s/%d_%d.png" % [frame.id, layer.id, plane, key.x, key.y], layer.plane_tiles(plane)[key].save_png_to_buffer())
+					if error != OK:
+						break
 	var closing := writer.close()
 	if error == OK:
 		error = closing

@@ -1,0 +1,107 @@
+name: Test, build and publish Turbo Draw
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/turbo-draw-tools
+          key: godot-official-4.7.2-linux-all-templates
+      - name: Install official Godot and export templates
+        run: ./bin/setup-ci.sh
+      - name: Install graphical test dependencies
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri desktop-file-utils
+      - name: Import and validate scripts
+        run: godot --headless --editor --path . --import
+      - name: Headless regression tests
+        run: ./bin/test.sh
+      - name: Graphical regression tests
+        run: xvfb-run -a ./bin/test.sh --visual
+      - name: Build Web, Linux AppImage, Windows and macOS
+        run: ./bin/build-release.sh
+      - name: Verify Web runtime in Chromium
+        run: |
+          npm install --prefix .local/web-test --no-package-lock --ignore-scripts playwright@1.65.2
+          .local/web-test/node_modules/.bin/playwright install --with-deps chromium
+          python3 -m http.server 8765 --directory dist/web > .local/web-server.txt 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          NODE_PATH="$PWD/.local/web-test/node_modules" node packaging/web-smoke.cjs
+      - name: Verify Linux package
+        run: ./bin/test-package.sh
+      - name: Verify AppImage without FUSE
+        run: |
+          chmod +x dist/release/TurboDraw-Linux-x86_64.AppImage
+          timeout 60 dist/release/TurboDraw-Linux-x86_64.AppImage --appimage-extract-and-run --headless -- --self-test > .local/appimage-test.txt 2>&1
+          cat .local/appimage-test.txt
+          grep -Eq '^RESULT PACKAGE: .* 0 failures$' .local/appimage-test.txt
+          if grep -Eq '^(FAIL |SCRIPT ERROR:|ERROR:)' .local/appimage-test.txt; then exit 1; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-packages
+          path: dist/release/*
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: dist/web
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        id: deployment
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: desktop-packages
+          path: packages
+      - name: Publish desktop downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          if [[ "$REF" != refs/tags/* ]]; then TAG=continuous; fi
+          cat > notes.md <<EOF
+          Turbo Draw: desenho e animação 2D, guia e tutorial de subcamadas.
+          Commit: $COMMIT
+          Web: https://gmrodrigues.github.io/gmr-turbo-draw/
+          Linux: AppImage x86_64 ou tar.xz. Windows: ZIP x86_64. macOS: ZIP universal (.app).
+          Aplicativos sem assinatura comercial/notarização; macOS pode exigir liberação em Privacidade e Segurança.
+          SHA256SUMS acompanha os arquivos. Pacotes desktop foram exportados no Linux; testes de execução automatizados cobrem Linux.
+          EOF
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            args=()
+            if [[ "$TAG" == continuous ]]; then args+=(--prerelease); fi
+            gh release create "$TAG" --target "$COMMIT" --title "Turbo Draw · $TAG" --notes-file notes.md "${args[@]}"
+          else
+            gh release edit "$TAG" --notes-file notes.md
+          fi
+          gh release upload "$TAG" packages/* --clobber

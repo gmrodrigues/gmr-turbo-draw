@@ -1,8 +1,10 @@
 extends Node
 
+const WebFiles = preload("res://scripts/io/web_files.gd")
 const Store = preload("res://scripts/io/project_store.gd")
 const Sequence = preload("res://scripts/io/sequence_export.gd")
 const Images = preload("res://scripts/io/image_io.gd")
+var web_files: RefCounted
 var editor: Control
 var document_path := ""
 var file_dialog: FileDialog
@@ -20,6 +22,8 @@ var sequence_path := ""
 
 func setup(host: Control) -> void:
 	editor = host
+	if OS.has_feature("web"):
+		web_files = WebFiles.new(self)
 	quit_callback = func(): editor.get_tree().quit()
 	file_dialog = FileDialog.new()
 	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -97,6 +101,9 @@ func choose(intent: String) -> void:
 		show_error("Crie ou abra um documento primeiro.")
 		return
 	purpose = intent
+	if web_files != null:
+		web_files.choose(intent)
+		return
 	file_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE if intent in ["save", "export"] else FileDialog.FILE_MODE_OPEN_FILE
 	file_dialog.filters = PackedStringArray(["*.tdraw;Projeto Turbo Draw"]) if intent in ["open", "save"] else PackedStringArray(["*.png;Imagem PNG"])
 	file_dialog.current_file = ""
@@ -134,6 +141,8 @@ func save_to(path: String) -> bool:
 		show_error(error)
 		return false
 	document_path = path
+	if web_files != null:
+		web_files.download(path)
 	editor.canvas.document.mark_saved()
 	editor.update_document_info()
 	_continue()
@@ -177,6 +186,8 @@ func export_to(path: String) -> bool:
 	if not error.is_empty():
 		show_error(error)
 		return false
+	if web_files != null:
+		web_files.download(path, "image/png")
 	return true
 
 func show_error(message: String) -> void:
@@ -189,6 +200,9 @@ func choose_sequence() -> void:
 	editor.canvas.finish_stroke()
 	if editor.canvas.document == null:
 		show_error("Crie ou abra um documento primeiro.")
+		return
+	if web_files != null:
+		web_files.sequence()
 		return
 	purpose = "sequence"
 	file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR

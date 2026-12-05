@@ -1,0 +1,35 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.2.7-arch1.1 - Compatibility - Using Device: AMD - AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.4-arch1-2)
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Pintura posterior permanece abaixo do traço
+PASS Pintura cobre área maior que o traço
+PASS Traço e pintura guardados separadamente
+PASS Sombra calcula média do valor e mantém matiz
+PASS Exportação usa mesma sombra que consulta de pixel
+PASS Undo remove somente máscara de sombra
+PASS Redo restaura sombra
+PASS Borracha da sombra restaura arte original
+PASS Tom maior acrescenta brilho pela média
+PASS Sombra não cria pixels em área transparente
+PASS Sombra afeta também camadas inferiores
+PASS Sombra da camada fica acima de seus traços
+PASS Arte acima da sombra não é afetada
+PASS Pintura com 25% de pressão permite traço fino de 5px
+PASS Pressão leve de 10% produz ponta mínima precisa
+PASS Meia pressão mantém diâmetro controlado de 20px
+PASS 75% de pressão amplia gradualmente para 45px
+PASS Pressão máxima mantém área ampla de 80px
+PASS Gesto contínuo cresce de fino para amplo com a pressão
+PASS Salva e reabre formato v4: 
+PASS Persistência preserva subcamadas e composição
+PASS Duplicação de quadro copia pintura e sombra
+PASS Cópia de pintura é independente
+PASS Shift direciona gesto real à pintura
+PASS Soltar Shift restaura traço
+PASS Tab direciona gesto real à sombra
+PASS Soltar modificadores restaura modo padrão
+PASS Perda de foco limpa modos temporários
+PASS Tab tem prioridade sobre Shift
+PASS Ctrl mantém prioridade de esboço sobre pintura e sombra
+RESULT PLANES: 31 checks, 0 failures

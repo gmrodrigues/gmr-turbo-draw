@@ -103,7 +103,7 @@ func run() -> void:
 	await get_tree().process_frame
 	var sketch_key := Vector2i(1, 1)
 	check(document.get_pixel(Vector2i(90, 100)).a == 0 and document.active_layer().sketch_tiles.has(sketch_key), "Ctrl desenha em esboço separado no pacote")
-	check(not app.canvas.ctrl_held and not document.show_all_sketches, "Soltar Ctrl restaura visibilidade no pacote")
+	check(not app.canvas.ctrl_held and document.show_all_sketches and document.active_layer().sketch_visible, "Soltar Ctrl mantém as duas opções de esboço ativas por padrão")
 	app.layer_panel.sketch_input.button_pressed = true
 	check(is_equal_approx(document.active_layer().sketch_opacity, 0.25), "Opacidade de esboço padrão é 25% no pacote")
 	app.layer_panel.sketch_opacity_input.value = 95

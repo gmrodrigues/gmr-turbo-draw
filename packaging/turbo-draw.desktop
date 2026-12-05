@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Turbo Draw
+Comment=Desenho e animação 2D
+Exec=turbo-draw
+Icon=turbo-draw
+Categories=Graphics;2DGraphics;
+Terminal=false

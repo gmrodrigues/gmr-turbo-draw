@@ -10,6 +10,8 @@ const Document = preload("res://scripts/model/drawing_document.gd")
 var editing_enabled := true
 var ctrl_held := false
 var alt_held := false
+var shift_held := false
+var tab_held := false
 var preview_frame_id := -1
 var onion_enabled := false
 var onion_opacity := 0.25
@@ -147,6 +149,18 @@ func _set_alt(value: bool) -> void:
 		_start_stroke(point)
 	temporary_eraser_changed.emit(alt_held)
 
+func _set_plane_modifier(value: bool, shadow: bool) -> void:
+	if (tab_held if shadow else shift_held) == value:
+		return
+	if shadow:
+		tab_held = value
+	else:
+		shift_held = value
+	if stroke != null:
+		var point: Vector2 = stroke.previous
+		finish_stroke()
+		_start_stroke(point)
+
 func _erasing() -> bool:
 	return eraser or alt_held or pen_inverted or side_button
 
@@ -155,7 +169,7 @@ func _start_stroke(point: Vector2) -> void:
 		return
 	if (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
 		stroke = Stroke.new(document, point, brush_color, brush_size, brush_opacity,
-			_erasing(), pressure_mode, ctrl_held)
+			_erasing(), pressure_mode, ctrl_held, "shadow" if tab_held else ("paint" if shift_held else "line"))
 		stroke_has_samples = false
 
 func _effective_pressure() -> float:
@@ -173,6 +187,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		_set_ctrl(event.ctrl_pressed or ctrl_held)
 		_set_alt(event.alt_pressed or alt_held)
+		_set_plane_modifier(event.shift_pressed or shift_held, false)
 		input_sample.emit({"kind": "button", "button": event.button_index, "pressed": event.pressed})
 		if event.pressed:
 			grab_focus()
@@ -213,11 +228,19 @@ func finish_stroke() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
+		var is_shift: bool = event.keycode == KEY_SHIFT or event.physical_keycode == KEY_SHIFT
+		_set_plane_modifier(event.pressed if is_shift else event.shift_pressed, false)
+		if event.keycode == KEY_TAB or event.physical_keycode == KEY_TAB:
+			_set_plane_modifier(event.pressed, true)
+			if has_focus():
+				get_viewport().set_input_as_handled()
 		var is_control: bool = event.keycode == KEY_CTRL or event.physical_keycode == KEY_CTRL
 		_set_ctrl(event.pressed if is_control else event.ctrl_pressed)
 		var is_alt: bool = event.keycode == KEY_ALT or event.physical_keycode == KEY_ALT
 		_set_alt(event.pressed if is_alt else event.alt_pressed)
 	elif event is InputEventMouse:
+		if event.shift_pressed:
+			_set_plane_modifier(true, false)
 		if event.ctrl_pressed:
 			_set_ctrl(true)
 		if event.alt_pressed:
@@ -246,6 +269,8 @@ func _notification(what: int) -> void:
 		finish_stroke()
 		_set_ctrl(false)
 		_set_alt(false)
+		_set_plane_modifier(false, false)
+		_set_plane_modifier(false, true)
 		panning = false
 		side_button = false
 		last_pressure = 0.0
