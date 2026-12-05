@@ -37,9 +37,9 @@ func _ready() -> void:
 	add_button.tooltip_text = "Criar camada"
 	delete_button = _button("−", func(): _operate(func(): document.delete_layer()))
 	delete_button.tooltip_text = "Excluir camada ativa"
-	up_button = _button("↑", func(): _operate(func(): document.move_layer(1)))
+	up_button = _button("^", func(): _operate(func(): document.move_layer(1)))
 	up_button.tooltip_text = "Mover para cima"
-	down_button = _button("↓", func(): _operate(func(): document.move_layer(-1)))
+	down_button = _button("v", func(): _operate(func(): document.move_layer(-1)))
 	down_button.tooltip_text = "Mover para baixo"
 	for control in [add_button, delete_button, up_button, down_button]:
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL

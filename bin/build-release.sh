@@ -36,6 +36,6 @@ curl -fL --retry 3 https://github.com/AppImage/appimagetool/releases/download/1.
 printf '%s  %s\n' ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 .local/appimagetool | sha256sum --check
 chmod +x .local/appimagetool
 ARCH=x86_64 .local/appimagetool --appimage-extract-and-run --no-appstream "$appdir" dist/release/TurboDraw-Linux-x86_64.AppImage
-(cd dist/release && sha256sum ./* > SHA256SUMS)
+(cd dist/release && sha256sum ./*.zip ./*.AppImage ./*.tar.xz > SHA256SUMS)
 touch dist/web/.nojekyll
 cp dist/release/SHA256SUMS dist/web/

@@ -107,6 +107,9 @@ jobs:
             if [[ "$TAG" == continuous ]]; then args+=(--prerelease); fi
             gh release create "$TAG" --target "$COMMIT" --title "Turbo Draw · $TAG" --notes-file notes.md "${args[@]}"
           else
+            if [[ "$TAG" == continuous ]]; then
+              gh api --method PATCH "repos/$GH_REPO/git/refs/tags/continuous" -f sha="$COMMIT" -F force=true
+            fi
             gh release edit "$TAG" --notes-file notes.md
           fi
           gh release upload "$TAG" packages/* --clobber

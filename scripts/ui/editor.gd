@@ -124,7 +124,7 @@ func _ready() -> void:
 	tools.add_child(pressure_input)
 	tools.add_spacer(false)
 	tools.add_child(label("NAVEGAÇÃO", 13))
-	tools.add_child(label("Ctrl: esboço · Alt: borracha\nShift: pintura · Tab: sombra\nRoda: zoom · Meio: pan\nEspaço: ▶ / ■\nF: ajustar · 1: 100%", 13))
+	tools.add_child(label("Ctrl: esboço · Alt: borracha\nShift: pintura · Tab: sombra\nRoda: zoom · Meio: pan\nEspaço: iniciar/parar\nF: ajustar · 1: 100%", 13))
 	canvas = CanvasView.new()
 	canvas.name = "CanvasView"
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL

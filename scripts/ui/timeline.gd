@@ -42,10 +42,10 @@ func _ready() -> void:
 	row.add_child(listing)
 	add_button = _button("+", "Novo quadro vazio", func(): _operate(func(): document.add_frame(false)))
 	duplicate_button = _button("Duplicar", "Duplicar quadro e pixels", func(): _operate(func(): document.add_frame(true)))
-	back_button = _button("←", "Mover quadro para antes", func(): _operate(func(): document.move_frame(-1)))
-	forward_button = _button("→", "Mover quadro para depois", func(): _operate(func(): document.move_frame(1)))
+	back_button = _button("<", "Mover quadro para antes", func(): _operate(func(): document.move_frame(-1)))
+	forward_button = _button(">", "Mover quadro para depois", func(): _operate(func(): document.move_frame(1)))
 	delete_button = _button("−", "Excluir quadro", func(): _operate(func(): document.delete_frame()))
-	play_button = _button("▶", "Reproduzir / parar · Enter", func(): play_requested.emit())
+	play_button = _button("Animar", "Reproduzir / parar · Espaço", func(): play_requested.emit())
 	for control in [add_button, duplicate_button, back_button, forward_button, delete_button, play_button]:
 		row.add_child(control)
 	var controls := HBoxContainer.new()
@@ -159,7 +159,7 @@ func refresh() -> void:
 		duration_input.value = document.active_frame().duration_ticks
 		loop_input.button_pressed = document.loop
 	status.text = "PRÉVIA" if playing else "EDIÇÃO"
-	play_button.text = "■" if playing else "▶"
+	play_button.text = "Parar" if playing else "Animar"
 	updating = false
 
 func show_preview(identifier: int) -> void:
