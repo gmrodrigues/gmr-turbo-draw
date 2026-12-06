@@ -4,14 +4,18 @@ title: Reduzir recomposição de quadros com camadas semitransparentes
 status: To Do
 assignee: []
 created_date: '2026-12-05T18:29:00Z'
+updated_date: '2026-12-06T23:31:00Z'
 labels:
   - desempenho
+milestone: m-6
 dependencies:
   - DRAW-16
+  - DRAW-48
+  - DRAW-50
 documentation:
   - docs/validation/M5.md
 priority: high
-ordinal: 18000
+ordinal: 42500
 ---
 
 ## Description

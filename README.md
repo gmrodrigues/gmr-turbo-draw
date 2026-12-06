@@ -100,6 +100,8 @@ Antes de implementar, mover a tarefa para **In Progress** e registrar o plano. M
 
 O Backlog.md está configurado para operar nos arquivos do projeto, sem commits automáticos ou operações remotas.
 
+A [M7 — Otimização](<backlog/milestones/m-6 - m7---otimização.md>) reúne 11 tarefas planejadas: medição por etapa, rasterização, caches, primeiro contato, finalização, paleta exclusivamente de pintura, conta-gotas, contornos, composição de quadros e arquivos grandes. A validação final compara os ganhos em Linux e Web e registra separadamente o teste físico com a Wacom.
+
 ## Executar a aplicação Godot
 
 Versão de referência: **Godot 4.7.2 stable**, GDScript e renderizador Compatibility. Instale o Godot e deixe `godot` no PATH, ou defina `GODOT_BIN=/caminho/para/godot`.
