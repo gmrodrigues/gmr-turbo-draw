@@ -29,3 +29,5 @@ A opacidade multiplica o alfa do esboço apenas ao compor a visualização. Ela 
 | Pacote | Runtime exportado confere padrão 25% e reabre preferência de 95%, além do fluxo de desenho/animação/exportação existente |
 
 O cenário de perda de foco da suíte libera explicitamente a tecla sintética antes de começar o próximo gesto, evitando deixar estado de entrada artificial pressionado entre cenários. A aplicação continua removendo o override na perda de foco. Capturas históricas e evidências anteriores foram preservadas.
+
+Atualização DRAW-47: rascunhos passam a ficar sob o traço da própria camada, com novos percentuais e cache de composição inferior. Consulte [a validação atual](SKETCH_ORDER.md).

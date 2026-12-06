@@ -196,7 +196,7 @@ static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Reso
 			if not spec.get("sketch_visible") is bool or not spec.get("sketch_tiles") is Array:
 				return "Metadados de esboço inválidos."
 			layer.sketch_visible = spec.sketch_visible
-			var opacity: Variant = spec.get("sketch_opacity", 0.25)
+			var opacity: Variant = spec.get("sketch_opacity", 0.4)
 			if not (opacity is float or opacity is int) or not is_finite(float(opacity)) or opacity < 0 or opacity > 1:
 				return "Opacidade de esboço inválida."
 			layer.sketch_opacity = float(opacity)

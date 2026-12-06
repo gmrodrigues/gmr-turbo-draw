@@ -43,7 +43,7 @@ Glauber Machado Rodrigues, 2026
 Comece em Novo documento, escolha largura e altura e desenhe com a caneta ou o mouse. Ajuste cor, tamanho, opacidade e pressão nas ferramentas.
 
 [b]Cada camada de cada quadro tem quatro subcamadas:[/b]
-• [b]Ctrl · Esboço:[/b] referência separada acima da camada; azul na atual, laranja nas demais. As duas opções de exibição começam marcadas. Não aparece no PNG final.
+• [b]Ctrl · Esboço:[/b] referência entre a pintura e o traço da camada; azul na atual, laranja nas demais. Transparência padrão: 60% na atual e 50% nas outras. Ctrl exibe todos sem aumentar a opacidade. As duas opções de exibição começam marcadas. Não aparece no PNG final.
 • [b]Sem modificador · Traço:[/b] desenho principal e contornos.
 • [b]Shift · Pintura:[/b] sempre abaixo dos traços. Pressão leve permite traços finos; pressão alta cobre áreas maiores.
 • [b]Tab · Sombra:[/b] máscara que modifica o valor da pintura abaixo diretamente para o valor do tom escolhido. Tom escuro sombreia; claro ilumina, preservando matiz e transparência.

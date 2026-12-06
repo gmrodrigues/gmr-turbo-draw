@@ -85,8 +85,8 @@ func _ready() -> void:
 	sketch_opacity_input.min_value = 0
 	sketch_opacity_input.max_value = 100
 	sketch_opacity_input.step = 1
-	sketch_opacity_input.value = 25
-	sketch_opacity_input.tooltip_text = "Ctrl usa pelo menos 90%, sem alterar este valor."
+	sketch_opacity_input.value = 40
+	sketch_opacity_input.tooltip_text = "Opacidade da camada atual; os outros rascunhos usam 50%. Ctrl apenas exibe todos."
 	sketch_opacity_input.value_changed.connect(func(value: float):
 		if not updating:
 			_operate(func(): document.set_sketch_opacity(value / 100.0)))
@@ -142,7 +142,7 @@ func _update_sketch_readout() -> void:
 		return
 	sketch_override_readout.visible = sketch_override and document != null
 	if document != null:
-		sketch_override_readout.text = "Com Ctrl: %d%%" % roundi(maxf(0.9, document.active_layer().sketch_opacity) * 100)
+		sketch_override_readout.text = "Atual: %d%% · outros: 50%%" % roundi(document.active_layer().sketch_opacity * 100)
 
 func _button(text: String, action: Callable) -> Button:
 	var control := Button.new()

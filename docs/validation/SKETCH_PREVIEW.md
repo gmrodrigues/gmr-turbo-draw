@@ -15,3 +15,5 @@ Alterações de documento, quadro, camadas, cores e preferências invalidam os c
 - Captura `sketch-preview.png` inspecionada visualmente. Logs em `sketch-preview/`.
 
 Os testes usam eventos sintéticos; a latência física da Wacom não foi medida.
+
+Atualização DRAW-47: rascunhos passam a ficar sob o traço da própria camada, com novos percentuais e cache de composição inferior. Consulte [a validação atual](SKETCH_ORDER.md).

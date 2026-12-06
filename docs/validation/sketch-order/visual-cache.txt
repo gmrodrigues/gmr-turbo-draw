@@ -1,0 +1,32 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.2.7-arch1.1 - Compatibility - Using Device: AMD - AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.4-arch1-2)
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Rascunho atual usa 60% de transparência por padrão
+PASS Outros rascunhos usam 50% de transparência
+PASS Amostra invalida apenas região do rascunho editado
+PASS Região parcial acompanha a ponta
+PASS Primeiro contato prepara uma única vez o cache inferior do bloco
+PASS Somente os pixels alterados retomam a composição do rascunho ao topo
+PASS Cache corresponde à referência com sombras acima e abaixo do rascunho
+PASS Amostras seguintes não recompõem camadas inferiores ou suas sombras
+PASS Amostra seguinte continua limitada à região alterada
+PASS Estados de pintura e traço inferiores permanecem intactos
+PASS Bloco distante conserva imagem textura e pixels
+PASS Borda e amostras acumuladas preservam referência: (0, 0)
+PASS Borda e amostras acumuladas preservam referência: (1, 0)
+PASS Borda e amostras acumuladas preservam referência: (0, 1)
+PASS Borda e amostras acumuladas preservam referência: (1, 1)
+PASS Finalizar mantém o cache inferior reutilizável
+PASS Undo mantém ordem correta das subcamadas
+PASS Redo restaura rascunho abaixo do traço
+PASS Borracha revela pintura sem remover o traço superior
+PASS Ctrl não muda opacidade nem descarta cache de rascunhos já visíveis
+PASS Alterar opacidade invalida estados inferiores antigos
+PASS Bloco fora da vista fica pendente sem compor
+PASS Novo bloco de rascunho aparece corretamente
+PASS Ocultar rascunho restaura composição sem ele
+PASS Novo quadro não reutiliza cache anterior
+PASS Rascunho aparece acima da pintura da própria camada
+PASS Traço opaco da própria camada cobre completamente o rascunho
+RESULT SKETCH_PREVIEW: 28 checks, 0 failures

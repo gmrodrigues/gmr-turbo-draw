@@ -9,7 +9,7 @@ var paint_tiles: Dictionary = {}
 var shadow_tiles: Dictionary = {}
 var sketch_tiles: Dictionary = {}
 var sketch_visible := true
-var sketch_opacity := 0.25
+var sketch_opacity := 0.4
 
 func _init(identifier := 1, title := "Camada 1") -> void:
 	id = identifier

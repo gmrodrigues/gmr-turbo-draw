@@ -142,8 +142,16 @@ func get_pixel(point: Vector2i, frame_id := -1) -> Color:
 # Keep premultiplied painting and protected ink contributions separately.
 # Every upper source occludes both; shadows modify only surviving painting.
 func _composite_pixel(sources: Array, local: Vector2i) -> Color:
-	var paint := Vector4.ZERO
-	var ink := Vector4.ZERO
+	var state := _composite_state(sources, local)
+	return _state_color(state)
+
+func _state_color(state: Array[Vector4]) -> Color:
+	var total := state[0] + state[1]
+	if total.w <= 0:
+		return Color.TRANSPARENT
+	return Color(total.x / total.w, total.y / total.w, total.z / total.w, total.w)
+
+func _composite_state(sources: Array, local: Vector2i, paint := Vector4.ZERO, ink := Vector4.ZERO) -> Array[Vector4]:
 	for source in sources:
 		var color: Color = source.image.get_pixelv(local)
 		color.a *= source.opacity
@@ -164,24 +172,57 @@ func _composite_pixel(sources: Array, local: Vector2i) -> Color:
 			paint += contribution
 		else:
 			ink += contribution
-	var total := paint + ink
-	if total.w <= 0:
-		return Color.TRANSPARENT
-	return Color(total.x / total.w, total.y / total.w, total.z / total.w, total.w)
+	return [paint, ink]
 
 func _tile_sources(key: Vector2i, frame_id: int, include_sketches: bool, force_sketches: bool) -> Array:
 	var sources: Array = []
 	for layer in _frame_layers(frame_id):
 		if layer.visible and layer.opacity > 0:
-			for kind in ["paint", "line", "shadow"]:
+			for kind in ["paint", "shadow"]:
 				var plane: Dictionary = layer.plane_tiles(kind)
 				if plane.has(key):
 					sources.append({"kind": kind, "image": plane[key], "opacity": layer.opacity, "tint": null})
-	# Reference sketches are a top overlay, independent of the artwork stack.
-	for layer in _frame_layers(frame_id):
 		if include_sketches and sketch_is_visible(layer, force_sketches) and layer.sketch_tiles.has(key):
-			sources.append({"kind": "sketch", "image": layer.sketch_tiles[key], "opacity": maxf(0.9, layer.sketch_opacity) if force_sketches else layer.sketch_opacity, "tint": sketch_color_for_layer(layer, frame_id)})
+			sources.append({"kind": "sketch", "layer_id": layer.id, "image": layer.sketch_tiles[key], "opacity": sketch_opacity_for_layer(layer, frame_id), "tint": sketch_color_for_layer(layer, frame_id)})
+		if layer.visible and layer.opacity > 0 and layer.tiles.has(key):
+			sources.append({"kind": "line", "image": layer.tiles[key], "opacity": layer.opacity, "tint": null})
 	return sources
+
+func sketch_opacity_for_layer(layer: Resource, frame_id := -1) -> float:
+	var frame := active_frame() if frame_id < 0 else find_frame(frame_id)
+	return layer.sketch_opacity if frame != null and layer.id == frame.active_layer_id else 0.5
+
+# Prefix states preserve protected ink and painting separately, including all
+# lower shadows. Editing a sketch only evaluates its own source and the suffix.
+func prepare_sketch_tile(key: Vector2i, layer_id: int, frame_id := -1, force := false) -> Dictionary:
+	var sources := _tile_sources(key, frame_id, true, force)
+	var slot := -1
+	for i in range(sources.size()):
+		if sources[i].kind == "sketch" and sources[i].layer_id == layer_id:
+			slot = i
+			break
+	if slot < 0:
+		return {}
+	var paint := Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBAF)
+	var ink := Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBAF)
+	var prefix := sources.slice(0, slot)
+	for y in range(TILE_SIZE):
+		for x in range(TILE_SIZE):
+			var state := _composite_state(prefix, Vector2i(x, y))
+			paint.set_pixel(x, y, Color(state[0].x, state[0].y, state[0].z, state[0].w))
+			ink.set_pixel(x, y, Color(state[1].x, state[1].y, state[1].z, state[1].w))
+	return {"layer": find_layer(layer_id, frame_id), "key": key, "paint": paint, "ink": ink, "suffix": sources.slice(slot), "empty": Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)}
+
+func update_sketch_tile(result: Image, cache: Dictionary, region: Rect2i) -> void:
+	var layer: Resource = cache.layer
+	cache.suffix[0].image = layer.sketch_tiles.get(cache.key, cache.empty)
+	var bounds := region.intersection(Rect2i(0, 0, TILE_SIZE, TILE_SIZE))
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			var paint: Color = cache.paint.get_pixel(x, y)
+			var ink: Color = cache.ink.get_pixel(x, y)
+			var state := _composite_state(cache.suffix, Vector2i(x, y), Vector4(paint.r, paint.g, paint.b, paint.a), Vector4(ink.r, ink.g, ink.b, ink.a))
+			result.set_pixel(x, y, _state_color(state))
 
 func _shade_color(base: Color, tone: Color, opacity: float) -> Color:
 	if base.a <= 0 or tone.a <= 0:

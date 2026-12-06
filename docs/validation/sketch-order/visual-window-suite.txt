@@ -1,0 +1,54 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.2.7-arch1.1 - Compatibility - Using Device: AMD - AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.4-arch1-2)
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Inicialização sem documento
+PASS Salvar disponível após M3
+PASS Ferramentas disponíveis após M2
+PASS Área central utilizável
+PASS Ctrl+N abre diálogo
+ERROR: Foco inicial na largura
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/m1_test.gd:42)
+       [1] run (res://tests/m1_test.gd:101)
+       [2] key (res://tests/m1_test.gd:57)
+FAIL Foco inicial na largura
+PASS Rejeita largura:
+PASS Rejeita largura: abc
+PASS Rejeita largura: 0
+PASS Rejeita largura: -1
+PASS Rejeita largura: 8193
+PASS Rejeita largura: 1.5
+PASS Rejeita largura: 999999999999999999999999999
+PASS Rejeita altura: 0
+PASS Rejeita altura: -1
+PASS Rejeita altura: 8193
+PASS Rejeita altura: abc
+PASS Rejeita altura:
+PASS Aceita extremos 1 e 8192
+PASS Esc cancela sem criar documento
+PASS Tab navega para altura
+PASS Enter cria documento e fecha diálogo
+PASS Documento tem dimensões solicitadas
+PASS Roda aumenta zoom pela entrada da interface
+PASS Roda mantém coordenada do documento sob cursor
+PASS Limite superior 1600%
+PASS Limite inferior 5%
+PASS F ativa ajustar à janela
+PASS Arrastar com meio desloca visualização
+PASS Soltar botão encerra pan
+PASS Espaço inicia prévia
+PASS Espaço para prévia
+PASS Espaço não desloca visualização
+PASS Navegação preserva documento
+PASS 0 retorna a 100%
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Layout mínimo 960×640 mantém tela útil
+PASS Ajuste acompanha resize
+PASS 100% funciona após resize
+PASS Erro de novo documento preserva documento atual
+PASS Novo documento substitui página vazia
+PASS Cria página nos limites de dimensão
+PASS Enquadramento de página extrema é finito
+RESULT: 44 checks, 1 failures

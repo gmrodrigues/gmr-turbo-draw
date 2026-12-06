@@ -66,8 +66,7 @@ var stroke_pressure_seen := false
 var textures: Dictionary = {}
 var dirty_tiles: Dictionary = {}
 var composite_images: Dictionary = {}
-var sketch_textures: Dictionary = {}
-var sketch_images: Dictionary = {}
+var sketch_prefix_cache: Dictionary = {}
 var dirty_sketches: Dictionary = {}
 const MIN_ZOOM := 0.05
 const MAX_ZOOM := 16.0
@@ -96,8 +95,7 @@ func set_document(value: Resource) -> void:
 	_bind_selection()
 	textures.clear()
 	composite_images.clear()
-	sketch_textures.clear()
-	sketch_images.clear()
+	sketch_prefix_cache.clear()
 	dirty_sketches.clear()
 	onion_textures.clear()
 	dirty_tiles.clear()
@@ -161,8 +159,7 @@ func _layers_changed() -> void:
 		return
 	textures.clear()
 	composite_images.clear()
-	sketch_textures.clear()
-	sketch_images.clear()
+	sketch_prefix_cache.clear()
 	dirty_sketches.clear()
 	onion_textures.clear()
 	dirty_tiles.clear()
@@ -191,11 +188,8 @@ func _pixels_changed(keys: Array, invalidate_all := false) -> void:
 			dirty_sketches[cache_key] = damage
 		queue_redraw()
 		return
-	# Undo, bucket fills, shapes and context changes may also alter sketches.
-	if (invalidate_all or stroke == null) and document != null:
-		for layer in document._frame_layers(preview_frame_id):
-			for key in keys:
-				dirty_sketches[Vector3i(layer.id, key.x, key.y)] = true
+	for key in keys:
+		sketch_prefix_cache.erase(key)
 	var partial: bool = not invalidate_all and stroke != null and stroke.plane == "shadow" and not stroke.finishing and stroke.modified_bounds.has_area()
 	var square := Rect2i()
 	if partial:
@@ -221,13 +215,12 @@ func _set_ctrl(value: bool) -> void:
 		var point: Vector2 = stroke.previous
 		finish_stroke()
 		_start_stroke(point)
-	# Ctrl changes reference opacity, never the underlying artwork cache.
-	for cache_key in sketch_textures:
-		dirty_sketches[cache_key] = true
-	if document != null:
+	# Ctrl changes only visibility now; visible references retain their opacity.
+	if document != null and not document.show_all_sketches:
 		for layer in document._frame_layers(preview_frame_id):
-			for key in layer.sketch_tiles:
-				dirty_sketches[Vector3i(layer.id, key.x, key.y)] = true
+			if not layer.sketch_visible:
+				_layers_changed()
+				break
 	queue_redraw()
 	sketch_override_changed.emit(ctrl_held)
 	tool_mode_changed.emit()
@@ -592,15 +585,6 @@ func _draw() -> void:
 		var tile_rect := Rect2(offset + Vector2(key * Document.TILE_SIZE) * zoom, Vector2.ONE * Document.TILE_SIZE * zoom)
 		if tile_rect.intersects(visible):
 			draw_texture_rect(textures[key], tile_rect, false)
-	# Sketches use independent textures above the cached artwork.
-	for layer in document._frame_layers(preview_frame_id):
-		for key in layer.sketch_tiles:
-			var cache_key := Vector3i(layer.id, key.x, key.y)
-			if not sketch_textures.has(cache_key):
-				continue
-			var tile_rect := Rect2(offset + Vector2(key * Document.TILE_SIZE) * zoom, Vector2.ONE * Document.TILE_SIZE * zoom)
-			if tile_rect.intersects(visible):
-				draw_texture_rect(sketch_textures[cache_key], tile_rect, false)
 	if document.grid.visible and editing_enabled:
 		_draw_grid(visible)
 	if editing_enabled:
@@ -915,10 +899,10 @@ func _update_composites(visible: Rect2) -> void:
 			continue
 		var damage: Variant = dirty_tiles[key]
 		if damage is Rect2i and composite_images.has(key):
-			document.update_composite_tile(composite_images[key], key, damage, preview_frame_id)
+			document.update_composite_tile(composite_images[key], key, damage, preview_frame_id, true, ctrl_held)
 			textures[key].update(composite_images[key])
 		else:
-			var composite: Image = document.composite_tile(key, preview_frame_id)
+			var composite: Image = document.composite_tile(key, preview_frame_id, true, ctrl_held)
 			if composite == null:
 				textures.erase(key)
 				composite_images.erase(key)
@@ -937,27 +921,24 @@ func _update_sketches(visible: Rect2) -> void:
 		var tile_rect := Rect2(offset + Vector2(key * Document.TILE_SIZE) * zoom, Vector2.ONE * Document.TILE_SIZE * zoom)
 		if not tile_rect.intersects(visible):
 			continue
-		var layer: Resource = document.find_layer(cache_key.x, preview_frame_id)
-		if layer == null or not document.sketch_is_visible(layer, ctrl_held) or not layer.sketch_tiles.has(key):
-			sketch_textures.erase(cache_key)
-			sketch_images.erase(cache_key)
+		var cache: Dictionary = sketch_prefix_cache.get(key, {})
+		if cache.is_empty() or cache.layer.id != cache_key.x:
+			cache = document.prepare_sketch_tile(key, cache_key.x, preview_frame_id, ctrl_held)
+			sketch_prefix_cache[key] = cache
+		var image: Image = composite_images.get(key)
+		var damage: Variant = dirty_sketches[cache_key]
+		var bounds := Rect2i(0, 0, Document.TILE_SIZE, Document.TILE_SIZE)
+		if image == null:
+			image = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RGBA8)
+		elif damage is Rect2i:
+			bounds = damage.intersection(bounds)
+		if cache.is_empty():
+			document.update_composite_tile(image, key, bounds, preview_frame_id, true, ctrl_held)
 		else:
-			var image: Image = sketch_images.get(cache_key)
-			var damage: Variant = dirty_sketches[cache_key]
-			var bounds := Rect2i(0, 0, Document.TILE_SIZE, Document.TILE_SIZE)
-			if image == null:
-				image = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RGBA8)
-			elif damage is Rect2i:
-				bounds = damage.intersection(bounds)
-			var source: Image = layer.sketch_tiles[key]
-			var tint: Color = document.sketch_color_for_layer(layer, preview_frame_id)
-			var opacity: float = maxf(0.9, layer.sketch_opacity) if ctrl_held else layer.sketch_opacity
-			for y in range(bounds.position.y, bounds.end.y):
-				for x in range(bounds.position.x, bounds.end.x):
-					image.set_pixel(x, y, Color(tint.r, tint.g, tint.b, source.get_pixel(x, y).a * opacity))
-			sketch_images[cache_key] = image
-			if sketch_textures.has(cache_key):
-				sketch_textures[cache_key].update(image)
-			else:
-				sketch_textures[cache_key] = ImageTexture.create_from_image(image)
+			document.update_sketch_tile(image, cache, bounds)
+		composite_images[key] = image
+		if textures.has(key):
+			textures[key].update(image)
+		else:
+			textures[key] = ImageTexture.create_from_image(image)
 		dirty_sketches.erase(cache_key)

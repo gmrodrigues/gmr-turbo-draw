@@ -1,0 +1,32 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.2.7-arch1.1 - Compatibility - Using Device: AMD - AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.4-arch1-2)
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Gesto de sombra agenda região parcial em vez de bloco inteiro
+PASS Dano da ponta é limitado a um quadrado pequeno
+PASS Prévia recompõe somente os pixels do quadrado
+PASS Pixels fora do quadrado permanecem idênticos no bloco
+PASS Restante da imagem mantém a mesma instância e os mesmos pixels
+PASS Prévia parcial corresponde à composição completa da sombra
+PASS Amostras acumuladas antes do render preservam dano parcial
+PASS Amostras rápidas não perdem pixels: (1, 1)
+PASS Gesto atravessa os quatro blocos de uma junção
+PASS Quadrado recortado em borda de bloco mantém pixels: (1, 1)
+PASS Quadrado recortado em borda de bloco mantém pixels: (2, 1)
+PASS Quadrado recortado em borda de bloco mantém pixels: (1, 2)
+PASS Quadrado recortado em borda de bloco mantém pixels: (2, 2)
+PASS Soltar a caneta agenda sincronização final dos blocos tocados
+PASS Fim do gesto preserva composição final: (1, 1)
+PASS Fim do gesto preserva composição final: (2, 1)
+PASS Fim do gesto preserva composição final: (1, 2)
+PASS Fim do gesto preserva composição final: (2, 2)
+PASS Undo restaura pintura sem deixar quadrado antigo
+PASS Redo atualiza imagem inteira do bloco corretamente
+PASS Borracha na sombra também usa prévia parcial correta
+PASS Bloco fora da visualização fica estático até aparecer
+PASS Voltar à região pendente atualiza o bloco
+PASS Quadrado 4×4 reduz trabalho de 4.096 para 16 pixels por atualização
+SHADOW_BENCH full_us=214999 patch_us=1045 full_pixels=81920 patch_pixels=320
+PASS Composição parcial recorta limites e preserva pixels externos
+PASS Troca de contexto limpa também as imagens compostas em cache
+RESULT SHADOW_PREVIEW: 27 checks, 0 failures
