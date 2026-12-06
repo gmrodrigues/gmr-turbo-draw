@@ -7,3 +7,5 @@ O fechamento é habilitado pelo canvas apenas para gestos livres; formas geomét
 `tests/paint_closure_test.gd` verifica cor, opacidade, exterior, undo/redo, extremos próximos, contorno aberto, outros modos, borracha, seleção e ativação no canvas. A suíte completa roda com `./bin/test.sh`; validação gráfica com `./bin/test.sh --visual --audio-driver Dummy`. Logs em `paint-closure/`. Entrada física Wacom não foi validada por estes testes sintéticos.
 
 Resultado: 775 verificações headless passaram. As 17 verificações específicas também passaram com renderização gráfica. A suíte gráfica completa foi interrompida duas vezes em M2 pelo teste de inclinação sintética da caneta (diagnóstico); esse resultado fica registrado em `paint-closure/visual-suite.txt`. Não foi feita alteração no diagnóstico de inclinação.
+
+Atualização DRAW-46: a comparação exclusiva entre começo e fim foi substituída por encontros entre segmentos do próprio gesto. Ultrapassagem, caudas e pressão variável são cobertas na [validação da correção](PAINT_CLOSURE_FIX.md).

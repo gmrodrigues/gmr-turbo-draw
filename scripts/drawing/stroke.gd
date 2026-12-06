@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Document = preload("res://scripts/model/drawing_document.gd")
+const PaintLoops = preload("res://scripts/drawing/paint_loops.gd")
 var document: Resource
 var layer: Resource
 var frame_id: int
@@ -26,8 +27,7 @@ var finishing := false
 # Enabled only for freehand gestures; geometric outlines keep their own fill option.
 var close_paint_loop := false
 var paint_path := PackedVector2Array()
-var paint_start_radius := 0.5
-var paint_end_radius := 0.5
+var paint_pressures := PackedFloat32Array()
 
 func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: float, brush_opacity: float, erasing: bool, mode: int, sketch_target := false, plane_target := "line") -> void:
 	document = target
@@ -61,13 +61,12 @@ func add_point(point: Vector2, pressure: float, first := false) -> void:
 	if first:
 		previous_pressure = effective
 	if close_paint_loop and plane == "paint" and not erase:
-		var radius := maxf(0.5, diameter * _size_pressure(effective) / 2.0)
 		if paint_path.is_empty():
 			paint_path.append(previous)
-			paint_start_radius = maxf(0.5, diameter * _size_pressure(previous_pressure) / 2.0)
-		if point != paint_path[-1]:
+			paint_pressures.append(previous_pressure)
+		if point != paint_path[-1] or not is_equal_approx(paint_pressures[-1], effective):
 			paint_path.append(point)
-		paint_end_radius = radius
+			paint_pressures.append(effective)
 	var segment := _clip_segment(previous, point)
 	if segment.size() == 2:
 		var start: float = segment[0]
@@ -205,9 +204,8 @@ func _paint_pixel(x: int, y: int, alpha: float) -> void:
 func finish() -> void:
 	finishing = true
 	if close_paint_loop and plane == "paint" and not erase and paint_path.size() >= 3:
-		# Touching brush footprints close the contour even when their centers differ.
-		if paint_path[0].distance_to(paint_path[-1]) <= paint_start_radius + paint_end_radius:
-			fill_polygon(paint_path)
+		for polygon in PaintLoops.extract(paint_path, paint_pressures, diameter):
+			fill_polygon(polygon)
 	var changed_before: Dictionary = {}
 	var after: Dictionary = {}
 	for key in before:
