@@ -30,4 +30,12 @@ Formato gravado v5 identifica a mudança de semântica. Projetos v1–v4 continu
 
 Testes específicos incluem clustering/determinismo/ocultação, seleção sem edição, lupa e posição, persistência/compatibilidade, Esc em diálogo, foco e layout mínimo, pressão nos pixels, retorno a zero/hover, mouse, valor direto e reutilização de tom sombreado. Os eventos de pressão são sintéticos; este registro não comprova um novo teste físico da Wacom.
 
-Evidências locais em [picker/](picker/). A publicação pelo workflow também verifica Chromium/WebAssembly, pacote Linux e AppImage. A execução de CI e a confirmação dos downloads serão registradas após a conclusão.
+Evidências locais em [picker/](picker/). A publicação pelo workflow também verifica Chromium/WebAssembly, pacote Linux e AppImage. A execução e os downloads estão confirmados abaixo.
+
+### Publicação confirmada
+
+[Actions 47640260491](https://github.com/gmrodrigues/gmr-turbo-draw/actions/runs/47640260491): build, pages e release concluídos com sucesso no commit `2a84ac23e31858ad56660b22333c79b37fd66501`. 549 verificações headless, 560 gráficas, runtime Chromium sem erro de script e 26 verificações em cada pacote Linux/AppImage aprovadas. Os testes gráficos incluem os 44 casos específicos da nova suíte e exportação transparente de máscara sem base.
+
+Tag continuous e deployment Pages `8324723211` conferidos nesse SHA. [Web](https://gmrodrigues.github.io/gmr-turbo-draw/) responde HTTP 200; [downloads desktop](https://github.com/gmrodrigues/gmr-turbo-draw/releases/tag/continuous) atualizados. Os quatro hashes do manifesto foram comparados com os digests da API dos assets publicados e coincidem.
+
+[Resultados do CI](picker/ci-results.txt), [captura web inspecionada](picker/web-startup.png), [lupa ativa](picker/active.png), [checksums](picker/SHA256SUMS). A execução nativa de Windows/macOS e a validação física da mesa permanecem fora desses testes.

@@ -1,10 +1,11 @@
 ---
 id: DRAW-30
 title: Unificar pressão de tamanho para pintura borracha e sombra
-status: In Progress
+status: Done
 assignee:
   - Codex
 created_date: '2026-12-06T10:39:00Z'
+updated_date: '2026-12-06T10:52:00Z'
 labels:
   - desenho
   - pressao
@@ -23,6 +24,12 @@ Aplicar curva quadrática e diâmetro máximo 4x também à borracha e ao sombre
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Pressão leve mantém precisão; pressão alta amplia até 4x nas três ferramentas.
-- [ ] #2 Regressão de pixels e publicação aprovadas.
+- [x] #1 Pressão leve mantém precisão; pressão alta amplia até 4x nas três ferramentas.
+- [x] #2 Regressão de pixels e publicação aprovadas.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Pintura, borracha e sombra compartilham curva quadrática 4x, incluindo detecção de ponta invertida. Regressões e publicação aprovadas na execução 47640260491; registro em docs/validation/PICKER_PRESSURE.md.
+<!-- SECTION:FINAL_SUMMARY:END -->

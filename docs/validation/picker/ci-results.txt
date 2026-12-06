@@ -1,0 +1,21 @@
+build	Headless regression tests	2026-12-06T10:47:58.5978648Z RESULT: 44 checks, 0 failures
+build	Headless regression tests	2026-12-06T10:47:59.2213114Z RESULT M2: 55 checks, 0 failures
+build	Headless regression tests	2026-12-06T10:48:00.0311479Z RESULT M3: 121 checks, 0 failures
+build	Headless regression tests	2026-12-06T10:48:00.7496396Z RESULT M4: 86 checks, 0 failures
+build	Headless regression tests	2026-12-06T10:48:01.6555581Z RESULT SKETCH: 122 checks, 0 failures
+build	Headless regression tests	2026-12-06T10:48:02.3663803Z RESULT SHORTCUTS: 26 checks, 0 failures
+build	Headless regression tests	2026-12-06T10:48:02.9878818Z RESULT PLANES: 32 checks, 0 failures
+build	Headless regression tests	2026-12-06T10:48:03.4228999Z RESULT GUIDE: 19 checks, 0 failures
+build	Headless regression tests	2026-12-06T10:48:03.9505075Z RESULT PICKER: 44 checks, 0 failures
+build	Graphical regression tests	2026-12-06T10:48:11.2407091Z RESULT: 44 checks, 0 failures
+build	Graphical regression tests	2026-12-06T10:48:13.0096609Z RESULT M2: 55 checks, 0 failures
+build	Graphical regression tests	2026-12-06T10:48:15.4571247Z RESULT M3: 121 checks, 0 failures
+build	Graphical regression tests	2026-12-06T10:48:17.0843671Z RESULT M4: 89 checks, 0 failures
+build	Graphical regression tests	2026-12-06T10:48:20.2786853Z RESULT SKETCH: 130 checks, 0 failures
+build	Graphical regression tests	2026-12-06T10:48:22.3626890Z RESULT SHORTCUTS: 26 checks, 0 failures
+build	Graphical regression tests	2026-12-06T10:48:23.4719256Z RESULT PLANES: 32 checks, 0 failures
+build	Graphical regression tests	2026-12-06T10:48:24.4257735Z RESULT GUIDE: 19 checks, 0 failures
+build	Graphical regression tests	2026-12-06T10:48:25.6409193Z RESULT PICKER: 44 checks, 0 failures
+build	Verify Web runtime in Chromium	2026-12-06T10:49:18.5899374Z WEB_RUNTIME_VALIDATED: startup, WebAssembly, WebGL, no script errors
+build	Verify Linux package	2026-12-06T10:49:22.3464199Z RESULT PACKAGE: 26 checks, 0 failures
+build	Verify AppImage without FUSE	2026-12-06T10:49:23.4074842Z RESULT PACKAGE: 26 checks, 0 failures
