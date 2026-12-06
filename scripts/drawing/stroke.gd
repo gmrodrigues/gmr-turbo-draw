@@ -4,11 +4,14 @@ const Document = preload("res://scripts/model/drawing_document.gd")
 var document: Resource
 var layer: Resource
 var frame_id: int
+var broad_pressure := false
 var sketch := false
 var plane := "line"
 var target_tiles: Dictionary
 var color: Color
 var diameter: float
+var base_diameter: float
+var original_pressure_mode: int
 var opacity: float
 var erase: bool
 var previous: Vector2
@@ -27,12 +30,16 @@ func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: flo
 	frame_id = target.active_frame_id
 	previous = point
 	color = brush_color
-	diameter = clampf(brush_size, 1, 128)
-	if plane == "paint":
-		diameter *= 4.0
+	base_diameter = clampf(brush_size, 1, 128)
+	original_pressure_mode = mode
 	opacity = clampf(brush_opacity, 0, 1) * color.a
-	erase = erasing
-	pressure_mode = 1 if plane == "paint" else mode
+	set_erasing(erasing)
+
+func set_erasing(value: bool) -> void:
+	erase = value
+	broad_pressure = plane in ["paint", "shadow"] or erase
+	diameter = base_diameter * (4.0 if broad_pressure else 1.0)
+	pressure_mode = 1 if broad_pressure else original_pressure_mode
 
 func add_point(point: Vector2, pressure: float, first := false) -> void:
 	if not sketch and not layer.visible:
@@ -82,7 +89,7 @@ func _clip_segment(from: Vector2, to: Vector2) -> Array:
 
 func _size_pressure(pressure: float) -> float:
 	# Keep light strokes precise; reserve the broad footprint for firm pressure.
-	return pressure * pressure if plane == "paint" else pressure
+	return pressure * pressure if broad_pressure else pressure
 
 func _stamp(center: Vector2, pressure: float) -> void:
 	var radius := maxf(0.5, diameter * (_size_pressure(pressure) if pressure_mode == 1 else 1.0) / 2.0)

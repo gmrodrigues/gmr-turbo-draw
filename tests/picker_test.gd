@@ -1,0 +1,157 @@
+extends "res://tests/m3_test.gd"
+
+const Clusters = preload("res://scripts/drawing/color_clusters.gd")
+
+func modifier(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = pressed
+	event.alt_pressed = code == KEY_ALT and pressed
+	Input.parse_input_event(event)
+	await process_frame
+
+func filled(color: Color) -> Image:
+	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	image.fill(color)
+	return image
+
+func run() -> void:
+	Input.use_accumulated_input = false
+	await resize_window(Vector2i(1280, 800))
+	var doc := fresh(256, 256)
+	check(Clusters.extract(doc).is_empty(), "K-means ignora documento transparente")
+	doc.tiles[Vector2i.ZERO] = filled(Color.RED)
+	doc.tiles[Vector2i(1, 0)] = filled(Color.RED)
+	doc.tiles[Vector2i(0, 1)] = filled(Color.BLUE)
+	var colors := Clusters.extract(doc, 2)
+	check(colors.size() == 2 and same_color(colors[0], Color.RED) and same_color(colors[1], Color.BLUE), "K-means encontra cores e ordena pela cobertura")
+	check(colors == Clusters.extract(doc, 2), "K-means determinístico sem mudança aleatória de paleta")
+	var ignored: Resource = doc.add_layer()
+	ignored.visible = false
+	ignored.tiles[Vector2i.ZERO] = filled(Color.GREEN)
+	ignored.sketch_tiles[Vector2i.ONE] = filled(Color.YELLOW)
+	check(Clusters.extract(doc, 2) == colors, "Clusters excluem camadas ocultas e esboços")
+	doc.select_layer(doc.layers[0].id)
+	app = load("res://scenes/main.tscn").instantiate()
+	stage.add_child(app)
+	await process_frame
+	app.install_document(doc, "")
+	await process_frame
+	app.canvas.pressure_mode = 0
+	var operations: int = doc.undo_stack.size()
+	await modifier(KEY_ALT, true)
+	check(app.canvas.alt_held and app.picker_loupe.visible and not app.canvas.escape_held, "Alt ativa conta-gotas e lupa, sem borracha")
+	gesture(Vector2(20, 20), Vector2(30, 20))
+	await process_frame
+	check(same_color(app.canvas.brush_color, Color.RED) and same_color(app.color_button.color, Color.RED), "Conta-gotas sincroniza pincel e seletor de cor")
+	check(same_color(doc.last_chosen_color, Color.RED) and same_color(app.color_history.latest, Color.RED), "Última cor escolhida ocupa primeiro slot")
+	check(doc.undo_stack.size() == operations and doc.get_pixel(Vector2i(25, 20)).r > 0.99, "Escolher cor não pinta, apaga ou cria histórico de desenho")
+	check(app.picker_loupe.image_view.texture.get_size() == Vector2(48, 32), "Lupa usa amostra de 48x32 pixels")
+	check(app.picker_loupe.image_view.custom_minimum_size == Vector2(192, 128), "Lupa amplia a amostra em exatamente 4x")
+	check(app.picker_loupe.get_global_rect().position.x >= app.canvas.get_global_rect().end.x, "Lupa fica no painel direito fora da área de desenho")
+	await capture("picker/active.png")
+	gesture(Vector2(200, 200), Vector2(210, 200))
+	check(same_color(app.canvas.brush_color, Color.RED), "Transparência não substitui a última cor válida")
+	await modifier(KEY_ALT, false)
+	check(not app.canvas.alt_held and not app.picker_loupe.visible, "Soltar Alt desativa conta-gotas e oculta lupa")
+	await modifier(KEY_ESCAPE, true)
+	gesture(Vector2(30, 30), Vector2(40, 30))
+	check(doc.get_pixel(Vector2i(35, 30)).a == 0 and not app.canvas.eraser, "Esc apaga temporariamente sem mudar ferramenta selecionada")
+	await modifier(KEY_ESCAPE, false)
+	check(not app.canvas.escape_held and app.brush_button.button_pressed, "Soltar Esc restaura pincel")
+	app.undo()
+	app.color_history.refresh()
+	check(app.color_history.grid.get_child_count() >= 2, "Paleta mostra última cor e clusters significativos")
+	var slot: Button = app.color_history.grid.get_child(1)
+	slot.pressed.emit()
+	check(same_color(app.canvas.brush_color, app.color_history.latest), "Clicar em cluster escolhe cor e atualiza último slot")
+	var path := "user://picker-colors.tdraw"
+	check(Store.save_project(doc, path).is_empty(), "Salva projeto com última cor escolhida")
+	var loaded := Store.read_project(path)
+	check(not loaded.has("error") and same_color(loaded.document.last_chosen_color, doc.last_chosen_color), "Reabre a última cor escolhida")
+	var reader := ZIPReader.new()
+	reader.open(path)
+	var manifest: Dictionary = JSON.parse_string(reader.read_file("manifest.json").get_string_from_utf8())
+	var blocks: Dictionary = {}
+	for file in reader.get_files():
+		if file.ends_with(".png"): blocks[file] = reader.read_file(file)
+	reader.close()
+	manifest.last_chosen_color = "invalid!"
+	archive("user://invalid-color.tdraw", manifest, blocks)
+	check(Store.read_project("user://invalid-color.tdraw").has("error"), "Validação rejeita cor persistida inválida")
+	manifest.erase("last_chosen_color")
+	manifest.version = 4
+	archive("user://old-color.tdraw", manifest, blocks)
+	var older := Store.read_project("user://old-color.tdraw")
+	check(not older.has("error"), "Projetos anteriores sem última cor continuam aceitos: " + str(older.get("error", "")))
+	doc.mark_saved()
+	app._show_new_dialog()
+	await process_frame
+	await modifier(KEY_ESCAPE, true)
+	await modifier(KEY_ESCAPE, false)
+	check(not app.new_dialog.visible and not app.canvas.escape_held, "Esc em diálogo cancela sem ativar borracha")
+	await modifier(KEY_ALT, true)
+	app.canvas._notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not app.canvas.alt_held and not app.picker_loupe.visible, "Perda de foco limpa conta-gotas e lupa")
+	await resize_window(Vector2i(960, 640))
+	check(app.canvas.size.x >= 500 and app.canvas.size.y >= 400, "Paleta mantém área útil na janela mínima")
+	var paint_stroke := Stroke.new(doc, Vector2.ZERO, Color.BLACK, 20, 1, false, 0, false, "paint")
+	var shade_stroke := Stroke.new(doc, Vector2.ZERO, Color.BLACK, 20, 1, false, 0, false, "shadow")
+	var erase_stroke := Stroke.new(doc, Vector2.ZERO, Color.BLACK, 20, 1, true, 0)
+	for pressure in [0.1, 0.25, 0.5, 0.75, 1.0]:
+		check(is_equal_approx(paint_stroke.diameter * paint_stroke._size_pressure(pressure), shade_stroke.diameter * shade_stroke._size_pressure(pressure)) and is_equal_approx(paint_stroke.diameter * paint_stroke._size_pressure(pressure), erase_stroke.diameter * erase_stroke._size_pressure(pressure)), "Pintura, borracha e sombra têm mesma resposta de tamanho a %.0f%%" % (pressure * 100))
+	for target in ["erase", "shadow"]:
+		var raster := fresh(128, 128)
+		raster.tiles[Vector2i.ZERO] = filled(Color.WHITE)
+		var stroke := Stroke.new(raster, Vector2(32, 32), Color.BLACK, 20, 1, target == "erase", 0, false, "shadow" if target == "shadow" else "line")
+		stroke.add_point(Vector2(32, 32), 0.25, true)
+		stroke.finish()
+		check(same_color(raster.get_pixel(Vector2i(36, 32)), Color.WHITE), "Pressão leve mantém precisão fora dos 5px: " + target)
+		stroke = Stroke.new(raster, Vector2(32, 32), Color.BLACK, 20, 1, target == "erase", 0, false, "shadow" if target == "shadow" else "line")
+		stroke.add_point(Vector2(32, 32), 1.0, true)
+		stroke.finish()
+		check(raster.get_pixel(Vector2i(60, 32)).a < 0.01 if target == "erase" else raster.get_pixel(Vector2i(60, 32)).v < 0.51, "Pressão alta alcança área ampla de 80px: " + target)
+	var lift := fresh(256, 256)
+	app.install_document(lift, "")
+	app.canvas.pressure_mode = 1
+	app.canvas.brush_size = 40
+	motion(Vector2(40, 100), 0, Vector2.ZERO, false, false)
+	mouse_event(point_on_canvas(Vector2(40, 100)), MOUSE_BUTTON_LEFT)
+	motion(Vector2(80, 100), 0.2)
+	motion(Vector2(120, 100), 0.0)
+	mouse_event(point_on_canvas(Vector2(120, 100)), MOUSE_BUTTON_LEFT, false)
+	check(lift.get_pixel(Vector2i(120, 107)).a == 0, "Pressão zero ao levantar não cria bolinha com tamanho máximo")
+	check(lift.get_pixel(Vector2i(80, 100)).a > 0, "Correção de soltura mantém o corpo do traço")
+	motion(Vector2(40, 160), 0, Vector2.ZERO, false, false)
+	mouse_event(point_on_canvas(Vector2(40, 160)), MOUSE_BUTTON_LEFT)
+	motion(Vector2(100, 160), 0.2)
+	motion(Vector2(180, 160), 0.0, Vector2.ZERO, false, false)
+	mouse_event(point_on_canvas(Vector2(180, 160)), MOUSE_BUTTON_LEFT, false)
+	check(lift.get_pixel(Vector2i(150, 160)).a == 0, "Hover sem contato encerra gesto sem prolongar tinta")
+	mouse_event(point_on_canvas(Vector2(30, 210)), MOUSE_BUTTON_LEFT)
+	motion(Vector2(80, 210), 0.0)
+	mouse_event(point_on_canvas(Vector2(80, 210)), MOUSE_BUTTON_LEFT, false)
+	check(lift.get_pixel(Vector2i(60, 210)).a > 0.99, "Mouse sem pressão continua desenhando normalmente")
+	var shaded := fresh(256, 256)
+	shaded.tiles[Vector2i.ZERO] = filled(Color(0.8, 0.1, 0.1))
+	shaded.tiles[Vector2i(1, 0)] = filled(Color(0.1, 0.1, 0.8))
+	var mask := Stroke.new(shaded, Vector2(30, 30), Color(0.3, 0.3, 0.3), 10, 1, false, 1, false, "shadow")
+	mask.add_point(Vector2(30, 30), 1, true)
+	mask.finish()
+	check(absf(shaded.get_pixel(Vector2i(30, 30)).v - 0.3) < 0.01, "Sombra aplica valor alvo exato em vez de média")
+	app.install_document(shaded, "")
+	app.canvas._update_picker(Vector2(30, 30), true)
+	mask = Stroke.new(shaded, Vector2(90, 30), app.canvas.brush_color, 10, 1, false, 1, false, "shadow")
+	mask.add_point(Vector2(90, 30), 1, true)
+	mask.finish()
+	check(absf(shaded.get_pixel(Vector2i(90, 30)).v - shaded.get_pixel(Vector2i(30, 30)).v) < 0.01, "Tom amostrado em sombra produz mesmo valor sobre outra cor")
+	check(shaded.get_pixel(Vector2i(90, 30)).b > shaded.get_pixel(Vector2i(90, 30)).r * 2, "Valor exato conserva o matiz da arte abaixo")
+	mask = Stroke.new(shaded, Vector2(90, 30), app.canvas.brush_color, 10, 1, false, 1, false, "shadow")
+	mask.add_point(Vector2(90, 30), 1, true)
+	mask.finish()
+	check(absf(shaded.get_pixel(Vector2i(90, 30)).v - 0.3) < 0.01, "Reaplicar tom amostrado não escurece novamente")
+	var partial: Color = shaded._shade_color(Color(0.8, 0.4, 0.2, 0.5), Color(0.2, 0.2, 0.2, 0.5), 0.5)
+	check(absf(partial.v - 0.65) < 0.01 and is_equal_approx(partial.a, 0.5), "Opacidade parcial mistura valor alvo e preserva transparência")
+	print("RESULT PICKER: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

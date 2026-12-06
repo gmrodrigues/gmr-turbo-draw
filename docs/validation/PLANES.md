@@ -1,3 +1,5 @@
+> Atualização DRAW-29–32: Esc substitui Alt para borracha, pintura/borracha/sombra compartilham pressão quadrática e a sombra usa valor alvo direto no formato v5. Consulte [validação atual](PICKER_PRESSURE.md). O registro abaixo descreve a implementação original.
+
 # Traço, pintura e sombra — DRAW-25
 
 Cada camada de cada quadro possui quatro dicionários de blocos independentes: pintura, traço, sombra e esboço. `tiles` continua representando traço para preservar os documentos e APIs existentes. Ordem de composição: pintura → traço → sombra → esboço opcional. A sombra também modifica arte já composta nas camadas inferiores, sem afetar as superiores.

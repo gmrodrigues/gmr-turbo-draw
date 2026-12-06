@@ -1,11 +1,11 @@
 extends "res://tests/m2_test.gd"
 
-func alt(pressed: bool, ctrl := false) -> void:
+func eraser_key(pressed: bool, ctrl := false) -> void:
 	var event := InputEventKey.new()
-	event.keycode = KEY_ALT
-	event.physical_keycode = KEY_ALT
+	event.keycode = KEY_ESCAPE
+	event.physical_keycode = KEY_ESCAPE
 	event.pressed = pressed
-	event.alt_pressed = pressed
+	event.alt_pressed = false
 	event.ctrl_pressed = ctrl
 	Input.parse_input_event(event)
 	await process_frame
@@ -34,59 +34,59 @@ func run() -> void:
 	await process_frame
 	app.canvas.pressure_mode = 0
 	paint(document, Vector2(20, 60), Vector2(230, 60), Color.BLUE, 20)
-	await alt(true)
-	check(app.canvas.alt_held and not app.canvas.eraser, "Alt ativa borracha temporária e preserva pincel selecionado")
-	check(app.eraser_button.button_pressed and not app.brush_button.button_pressed, "Alt destaca botão Borracha")
+	await eraser_key(true)
+	check(app.canvas.escape_held and not app.canvas.eraser, "Esc ativa borracha temporária e preserva pincel selecionado")
+	check(app.eraser_button.button_pressed and not app.brush_button.button_pressed, "Esc destaca botão Borracha")
 	gesture(Vector2(60, 60), Vector2(120, 60))
 	await process_frame
-	check(document.get_pixel(Vector2i(90, 60)).a == 0, "Alt apaga pixels finais com eventos de ponteiro")
+	check(document.get_pixel(Vector2i(90, 60)).a == 0, "Esc apaga pixels finais com eventos de ponteiro")
 	await capture("alt-eraser/held.png")
-	await alt(false)
-	check(not app.canvas.alt_held and not app.canvas.eraser and app.brush_button.button_pressed, "Soltar Alt retorna ao pincel anterior")
+	await eraser_key(false)
+	check(not app.canvas.escape_held and not app.canvas.eraser and app.brush_button.button_pressed, "Soltar Esc retorna ao pincel anterior")
 	app.undo()
-	check(document.get_pixel(Vector2i(90, 60)).b > 0.99, "Undo restaura trecho apagado por Alt")
+	check(document.get_pixel(Vector2i(90, 60)).b > 0.99, "Undo restaura trecho apagado por Esc")
 	app.redo()
 	check(document.get_pixel(Vector2i(90, 60)).a == 0, "Redo reaplica borracha temporária")
 	gesture(Vector2(60, 100), Vector2(120, 100))
-	check(document.get_pixel(Vector2i(90, 100)).a > 0.99, "Após soltar Alt volta a desenhar")
+	check(document.get_pixel(Vector2i(90, 100)).a > 0.99, "Após soltar Esc volta a desenhar")
 	app.select_tool(true)
-	await alt(true)
-	await alt(false)
-	check(app.canvas.eraser and app.eraser_button.button_pressed, "Se borracha já estava selecionada, soltar Alt a preserva")
+	await eraser_key(true)
+	await eraser_key(false)
+	check(app.canvas.eraser and app.eraser_button.button_pressed, "Se borracha já estava selecionada, soltar Esc a preserva")
 	app.select_tool(false)
 	await ctrl(true)
 	gesture(Vector2(20, 140), Vector2(230, 140))
 	check(sketch_alpha(document, Vector2i(90, 140)) > 0.99, "Ctrl prepara esboço para testar borracha")
-	await alt(true, true)
+	await eraser_key(true, true)
 	gesture(Vector2(60, 140), Vector2(120, 140))
-	check(sketch_alpha(document, Vector2i(90, 140)) == 0 and document.get_pixel(Vector2i(90, 100)).a > 0.99, "Ctrl+Alt apaga só esboço e preserva desenho final")
-	await alt(false, true)
-	check(app.canvas.ctrl_held and not app.canvas.alt_held and app.brush_button.button_pressed, "Soltar Alt mantendo Ctrl retorna ao pincel de esboço")
+	check(sketch_alpha(document, Vector2i(90, 140)) == 0 and document.get_pixel(Vector2i(90, 100)).a > 0.99, "Ctrl+Esc apaga só esboço e preserva desenho final")
+	await eraser_key(false, true)
+	check(app.canvas.ctrl_held and not app.canvas.escape_held and app.brush_button.button_pressed, "Soltar Esc mantendo Ctrl retorna ao pincel de esboço")
 	gesture(Vector2(60, 140), Vector2(120, 140))
-	check(sketch_alpha(document, Vector2i(90, 140)) > 0.99, "Ctrl continua desenhando esboço após soltar Alt")
+	check(sketch_alpha(document, Vector2i(90, 140)) > 0.99, "Ctrl continua desenhando esboço após soltar Esc")
 	await ctrl(false)
 	# Physical order is represented by delivering each movement before the modifier.
 	paint(document, Vector2(20, 200), Vector2(230, 200), Color.BLUE, 20)
 	mouse_event(point_on_canvas(Vector2(20, 200)), MOUSE_BUTTON_LEFT)
 	motion(Vector2(60, 200))
 	await process_frame
-	await alt(true)
+	await eraser_key(true)
 	motion(Vector2(120, 200))
 	await process_frame
-	await alt(false)
+	await eraser_key(false)
 	motion(Vector2(200, 200))
 	await process_frame
 	mouse_event(point_on_canvas(Vector2(200, 200)), MOUSE_BUTTON_LEFT, false)
-	check(document.get_pixel(Vector2i(90, 200)).a == 0 and document.get_pixel(Vector2i(170, 200)).a > 0.99, "Alt alterna borracha e pincel durante o mesmo gesto")
-	await alt(true)
+	check(document.get_pixel(Vector2i(90, 200)).a == 0 and document.get_pixel(Vector2i(170, 200)).a > 0.99, "Esc alterna borracha e pincel durante o mesmo gesto")
+	await eraser_key(true)
 	app.canvas.notification(Control.NOTIFICATION_APPLICATION_FOCUS_OUT)
-	check(not app.canvas.alt_held and app.canvas.stroke == null and app.brush_button.button_pressed, "Perda de foco remove Alt e restaura destaque da ferramenta")
-	await alt(false)
+	check(not app.canvas.escape_held and app.canvas.stroke == null and app.brush_button.button_pressed, "Perda de foco remove Esc e restaura destaque da ferramenta")
+	await eraser_key(false)
 	var was_modified: bool = document.is_modified()
 	var history: int = document.undo_stack.size()
-	await alt(true)
-	await alt(false)
-	check(document.is_modified() == was_modified and document.undo_stack.size() == history, "Alt sem desenho não modifica documento ou histórico")
+	await eraser_key(true)
+	await eraser_key(false)
+	check(document.is_modified() == was_modified and document.undo_stack.size() == history, "Esc sem desenho não modifica documento ou histórico")
 	await capture("alt-eraser/released.png")
 	await space_checks()
 	print("RESULT SHORTCUTS: %d checks, %d failures" % [checks, failures])

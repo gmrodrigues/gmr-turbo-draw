@@ -4,9 +4,9 @@ const Canvas = preload("res://scripts/ui/canvas_view.gd")
 const Document = preload("res://scripts/model/drawing_document.gd")
 const STEPS := [
 	["1 de 4 · Esboço", "Segure Ctrl e desenhe uma forma na folha de treino. Solte Ctrl ao terminar.\n\nO esboço é uma referência separada. Ele aparece em azul na camada atual e não entra na exportação.", "sketch", Color("293b69")],
-	["2 de 4 · Traço", "Sem Ctrl, Shift ou Tab, desenhe o contorno por cima do esboço.\n\nO traço é o destino padrão. Alt funciona como borracha temporária: solte para voltar ao pincel.", "line", Color("293b69")],
+	["2 de 4 · Traço", "Sem Ctrl, Shift ou Tab, desenhe o contorno por cima do esboço.\n\nO traço é o destino padrão. Esc funciona como borracha temporária: solte para voltar ao pincel.", "line", Color("293b69")],
 	["3 de 4 · Pintura", "Segure Shift e pinte dentro do contorno. A pintura fica por baixo do traço, mesmo quando feita depois.\n\nToque leve faz ponta fina; mais pressão amplia a área. Com mouse, reduza o tamanho para ter precisão.", "paint", Color("f5ad55")],
-	["4 de 4 · Sombra e brilho", "Segure Tab e passe sobre parte da pintura. O tom escuro selecionado reduz o valor da cor abaixo.\n\nA sombra preserva matiz e transparência. Um tom mais claro acrescenta brilho. Alt+Tab apaga só a máscara de sombra.", "shadow", Color("222222")]
+	["4 de 4 · Sombra e brilho", "Segure Tab e passe sobre parte da pintura. O tom escuro selecionado reduz o valor da cor abaixo.\n\nA sombra preserva matiz e transparência. Um tom mais claro acrescenta brilho. Esc+Tab apaga só a máscara de sombra.", "shadow", Color("222222")]
 ]
 var editor: Control
 var guide: AcceptDialog
@@ -46,9 +46,11 @@ Comece em Novo documento, escolha largura e altura e desenhe com a caneta ou o m
 • [b]Ctrl · Esboço:[/b] referência separada acima da camada; azul na atual, laranja nas demais. As duas opções de exibição começam marcadas. Não aparece no PNG final.
 • [b]Sem modificador · Traço:[/b] desenho principal e contornos.
 • [b]Shift · Pintura:[/b] sempre abaixo dos traços. Pressão leve permite traços finos; pressão alta cobre áreas maiores.
-• [b]Tab · Sombra:[/b] máscara que modifica o valor da arte abaixo pela média com o tom escolhido. Tom escuro sombreia; claro ilumina, preservando matiz e transparência.
+• [b]Tab · Sombra:[/b] máscara que modifica o valor da arte abaixo diretamente para o valor do tom escolhido. Tom escuro sombreia; claro ilumina, preservando matiz e transparência.
 
-[b]Alt · Borracha temporária:[/b] apaga a subcamada em uso. Combine Ctrl+Alt, Shift+Alt ou Tab+Alt. Soltar os modificadores retorna ao traço; Ctrl tem prioridade sobre Tab e Shift.
+[b]Esc · Borracha temporária:[/b] apaga a subcamada em uso. Combine Ctrl+Esc, Shift+Esc ou Tab+Esc. Soltar os modificadores retorna ao traço; Ctrl tem prioridade sobre Tab e Shift.
+
+[b]Alt · Conta-gotas:[/b] segure Alt e clique ou arraste sobre a arte para escolher sua cor. A lupa 4× aparece no painel superior direito. A paleta guarda a última cor e cores dominantes do quadro por k-means.
 
 [b]Navegar:[/b] roda aproxima/afasta; botão do meio arrasta; F ajusta à janela; 1 mostra 100%.
 [b]Animar:[/b] crie ou duplique quadros na timeline, ajuste duração/FPS, use onion skin e Espaço para reproduzir/parar.
@@ -129,6 +131,7 @@ func _build_tutorial() -> void:
 	practice.custom_minimum_size = Vector2(540, 420)
 	practice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	practice.stroke_finished.connect(_check_exercise)
+	practice.color_picked.connect(func(value: Color): tone_input.color = value)
 	row.add_child(practice)
 	next_button = tutorial.get_ok_button()
 

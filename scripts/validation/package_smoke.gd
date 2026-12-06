@@ -74,17 +74,27 @@ func run() -> void:
 	await get_tree().process_frame
 	check(document.get_pixel(Vector2i(90, 64)).a > 0.9, "Entrada de ponteiro desenha no pacote")
 	check(document.undo_stack.size() == 1, "Traço gera histórico no pacote")
-	await shortcut(KEY_ALT, true)
-	check(app.canvas.alt_held and app.eraser_button.button_pressed and not app.canvas.eraser, "Alt seleciona borracha temporária no pacote")
+	await shortcut(KEY_ESCAPE, true)
+	check(app.canvas.escape_held and app.eraser_button.button_pressed and not app.canvas.eraser, "Esc seleciona borracha temporária no pacote")
 	var erase_point: Vector2 = app.canvas.global_position + app.canvas.offset + Vector2(90, 64) * app.canvas.zoom
 	pointer(true, true, erase_point)
 	pointer(false, true, erase_point, 1.0)
 	pointer(true, false, erase_point)
 	await get_tree().process_frame
-	check(document.get_pixel(Vector2i(90, 64)).a == 0, "Alt apaga no pacote sem mudar ferramenta anterior")
-	await shortcut(KEY_ALT, false)
-	check(not app.canvas.alt_held and app.brush_button.button_pressed, "Soltar Alt restaura pincel no pacote")
+	check(document.get_pixel(Vector2i(90, 64)).a == 0, "Esc apaga no pacote sem mudar ferramenta anterior")
+	await shortcut(KEY_ESCAPE, false)
+	check(not app.canvas.escape_held and app.brush_button.button_pressed, "Soltar Esc restaura pincel no pacote")
 	app.undo()
+	var picker_history: int = document.undo_stack.size()
+	await shortcut(KEY_ALT, true)
+	check(app.picker_loupe.visible and app.canvas.alt_held, "Alt abre conta-gotas e lupa 4x no pacote")
+	pointer(true, true, erase_point)
+	pointer(false, true, erase_point, 1.0)
+	pointer(true, false, erase_point)
+	await get_tree().process_frame
+	check(app.canvas.brush_color.is_equal_approx(document.get_pixel(Vector2i(90, 64))) and document.undo_stack.size() == picker_history, "Conta-gotas escolhe cor sem alterar tinta ou histórico no pacote")
+	await shortcut(KEY_ALT, false)
+	check(not app.picker_loupe.visible, "Soltar Alt oculta lupa no pacote")
 	var control := InputEventKey.new()
 	control.keycode = KEY_CTRL
 	control.physical_keycode = KEY_CTRL

@@ -1,3 +1,5 @@
+> Atualização DRAW-29: a borracha temporária passou de Alt para Esc; Alt agora é conta-gotas. Consulte [conta-gotas, pressão e sombra](PICKER_PRESSURE.md). O registro abaixo descreve a validação original.
+
 # Cores dos esboços e atalhos temporários — DRAW-22 a DRAW-24
 
 Data: 2026-12-05. Godot 4.7.2 official, Linux, Compatibility/OpenGL. Entrada e fluxos automatizados; capturas abertas e inspecionadas pelo agente. Não foi realizado novo teste físico da mesa.

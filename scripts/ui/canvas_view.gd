@@ -3,6 +3,9 @@ extends Control
 signal view_changed
 signal sketch_override_changed(active: bool)
 signal temporary_eraser_changed(active: bool)
+signal color_picked(color: Color)
+signal picker_changed(active: bool)
+signal picker_sample(image: Image, color: Color, point: Vector2i)
 signal input_sample(info: Dictionary)
 signal stroke_finished
 const Stroke = preload("res://scripts/drawing/stroke.gd")
@@ -10,6 +13,9 @@ const Document = preload("res://scripts/model/drawing_document.gd")
 var editing_enabled := true
 var ctrl_held := false
 var alt_held := false
+var escape_held := false
+var picker_dragging := false
+var picker_point := Vector2i(-1, -1)
 var shift_held := false
 var tab_held := false
 var preview_frame_id := -1
@@ -26,6 +32,7 @@ var side_button := false
 var last_pressure := 0.0
 var stroke: RefCounted
 var stroke_has_samples := false
+var stroke_pressure_seen := false
 var textures: Dictionary = {}
 var dirty_tiles: Dictionary = {}
 const MIN_ZOOM := 0.05
@@ -44,6 +51,8 @@ func _ready() -> void:
 
 func set_document(value: Resource) -> void:
 	finish_stroke()
+	_set_alt(false)
+	_set_escape(false)
 	if document != null:
 		document.pixels_changed.disconnect(_pixels_changed)
 		document.layers_changed.disconnect(_layers_changed)
@@ -139,15 +148,67 @@ func _set_ctrl(value: bool) -> void:
 	_layers_changed()
 	sketch_override_changed.emit(ctrl_held)
 
-func _set_alt(value: bool) -> void:
-	if alt_held == value:
+func _set_escape(value: bool) -> void:
+	if escape_held == value:
 		return
-	alt_held = value
+	escape_held = value
 	if stroke != null:
 		var point: Vector2 = stroke.previous
 		finish_stroke()
 		_start_stroke(point)
-	temporary_eraser_changed.emit(alt_held)
+	temporary_eraser_changed.emit(escape_held)
+
+func _tools_available() -> bool:
+	if document == null or not editing_enabled:
+		return false
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		return false
+	for popup in get_tree().root.find_children("*", "Window", true, false):
+		if popup.visible and (popup is AcceptDialog or popup is Popup) and not popup.is_ancestor_of(self):
+			return false
+	return true
+
+func _set_alt(value: bool) -> void:
+	value = value and _tools_available()
+	if alt_held == value:
+		return
+	finish_stroke()
+	alt_held = value
+	picker_dragging = false
+	mouse_default_cursor_shape = Control.CURSOR_CROSS
+	picker_changed.emit(value)
+	if value:
+		_update_picker((get_local_mouse_position() - offset) / zoom, false)
+
+func _update_picker(point: Vector2, choose: bool) -> void:
+	picker_point = Vector2i(point.floor())
+	if document == null:
+		return
+	var image := Image.create(48, 32, false, Image.FORMAT_RGBA8)
+	var tile_cache: Dictionary = {}
+	var color: Color = document.get_pixel(picker_point)
+	for y in range(32):
+		for x in range(48):
+			var absolute := picker_point + Vector2i(x - 24, y - 16)
+			var sample := Color.TRANSPARENT
+			if document.contains_pixel(absolute):
+				var key := Vector2i(absolute.x / 64, absolute.y / 64)
+				if not tile_cache.has(key):
+					tile_cache[key] = document.composite_tile(key)
+				if tile_cache[key] != null:
+					sample = tile_cache[key].get_pixel(absolute.x % 64, absolute.y % 64)
+			var background := Color("a0a7b4") if (x / 4 + y / 4) % 2 == 0 else Color("d0d4dc")
+			image.set_pixel(x, y, background.blend(sample))
+	# A one-source-pixel crosshair remains crisp at the fixed 4x display scale.
+	for i in range(-3, 4):
+		if absi(i) > 1:
+			image.set_pixel(24 + i, 16, Color.WHITE)
+			image.set_pixel(24, 16 + i, Color.BLACK)
+	picker_sample.emit(image, color, picker_point)
+	if choose and document.contains_pixel(picker_point) and color.a > 0:
+		brush_color = Color(color.r, color.g, color.b, 1)
+		color_picked.emit(brush_color)
 
 func _set_plane_modifier(value: bool, shadow: bool) -> void:
 	if (tab_held if shadow else shift_held) == value:
@@ -162,10 +223,10 @@ func _set_plane_modifier(value: bool, shadow: bool) -> void:
 		_start_stroke(point)
 
 func _erasing() -> bool:
-	return eraser or alt_held or pen_inverted or side_button
+	return eraser or escape_held or pen_inverted or side_button
 
 func _start_stroke(point: Vector2) -> void:
-	if document == null or not editing_enabled:
+	if document == null or not editing_enabled or alt_held:
 		return
 	if (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
 		stroke = Stroke.new(document, point, brush_color, brush_size, brush_opacity,
@@ -173,11 +234,13 @@ func _start_stroke(point: Vector2) -> void:
 		stroke_has_samples = false
 
 func _effective_pressure() -> float:
-	# Mouse backends can report zero pressure. Keep mouse drawing usable.
-	return last_pressure if last_pressure > 0 else 1.0
+	# A pen returning to zero is lifting; only mouse-only strokes use full pressure.
+	return last_pressure if last_pressure > 0 or stroke_pressure_seen else 1.0
 
 func _sample_motion(event: InputEventMouseMotion) -> void:
 	last_pressure = event.pressure
+	if stroke != null and event.pressure > 0:
+		stroke_pressure_seen = true
 	pen_inverted = event.pen_inverted
 	input_sample.emit({"kind": "motion", "pressure": event.pressure,
 		"tilt_x": event.tilt.x, "tilt_y": event.tilt.y,
@@ -185,12 +248,14 @@ func _sample_motion(event: InputEventMouseMotion) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
+		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			stroke_pressure_seen = false
+		if event.pressed:
+			grab_focus()
 		_set_ctrl(event.ctrl_pressed or ctrl_held)
 		_set_alt(event.alt_pressed or alt_held)
 		_set_plane_modifier(event.shift_pressed or shift_held, false)
 		input_sample.emit({"kind": "button", "button": event.button_index, "pressed": event.pressed})
-		if event.pressed:
-			grab_focus()
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			side_button = event.pressed
 			accept_event()
@@ -205,6 +270,10 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			finish_stroke()
 			panning = event.pressed
+			accept_event()
+		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and alt_held:
+			picker_dragging = true
+			_update_picker((event.position - offset) / zoom, true)
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and document != null and editing_enabled:
 			var point: Vector2 = (event.position - offset) / zoom
@@ -228,6 +297,11 @@ func finish_stroke() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
+		if event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE:
+			var was_erasing := escape_held
+			_set_escape(event.pressed and _tools_available())
+			if escape_held or was_erasing:
+				get_viewport().set_input_as_handled()
 		var is_shift: bool = event.keycode == KEY_SHIFT or event.physical_keycode == KEY_SHIFT
 		_set_plane_modifier(event.pressed if is_shift else event.shift_pressed, false)
 		if event.keycode == KEY_TAB or event.physical_keycode == KEY_TAB:
@@ -245,19 +319,28 @@ func _input(event: InputEvent) -> void:
 			_set_ctrl(true)
 		if event.alt_pressed:
 			_set_alt(true)
-	if event is InputEventMouseMotion and stroke != null:
+	if alt_held and event is InputEventMouseMotion:
+		_update_picker((event.position - global_position - offset) / zoom, picker_dragging)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and stroke != null:
+		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			finish_stroke()
+			stroke_pressure_seen = false
+			last_pressure = 0
+			return
 		_sample_motion(event)
 		if not stroke_has_samples:
-			stroke.erase = _erasing()
+			stroke.set_erasing(_erasing())
 		stroke.add_point((event.position - global_position - offset) / zoom, _effective_pressure(), not stroke_has_samples)
 		stroke_has_samples = true
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and not event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
+			picker_dragging = false
 			if stroke != null:
-				if stroke_has_samples:
-					stroke.add_point((event.position - global_position - offset) / zoom, stroke.previous_pressure)
 				finish_stroke()
+			stroke_pressure_seen = false
+			last_pressure = 0
 			panning = false
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			panning = false
@@ -269,11 +352,13 @@ func _notification(what: int) -> void:
 		finish_stroke()
 		_set_ctrl(false)
 		_set_alt(false)
+		_set_escape(false)
 		_set_plane_modifier(false, false)
 		_set_plane_modifier(false, true)
 		panning = false
 		side_button = false
 		last_pressure = 0.0
+		stroke_pressure_seen = false
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("171c26"))

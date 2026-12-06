@@ -32,9 +32,10 @@ Execute `./bin/draw.sh` (Godot 4.7.2 no PATH) ou `launch.sh` no pacote Linux. Ao
 | Traço | Desenhe sem modificadores | Contornos e desenho principal |
 | Pintura | Segure **Shift** | Cor sempre por baixo dos traços; toque leve fino, pressão alta ampla |
 | Sombra / brilho | Segure **Tab** | Máscara acima da arte: tom mais escuro sombreia, mais claro ilumina; preserva matiz e transparência |
-| Borracha temporária | Segure **Alt**, combinado com o modo desejado | Apaga apenas a subcamada em uso; soltar restaura a ferramenta selecionada |
+| Conta-gotas | Segure **Alt** e clique/arraste sobre a arte | Escolhe a cor composta; lupa 4× fora do canvas no canto superior direito |
+| Borracha temporária | Segure **Esc**, combinado com o modo desejado | Apaga apenas a subcamada em uso; soltar restaura a ferramenta selecionada |
 
-A sombra usa a média entre o valor HSV da cor abaixo e o valor do tom escolhido, misturada pela opacidade. Não cria pixels nas áreas transparentes. A ordem em cada camada é **pintura → traço → sombra → esboço**. Ctrl tem prioridade sobre Tab e Shift. As duas caixas de exibir esboços começam marcadas; a referência usa 25% de opacidade e pelo menos 90% enquanto Ctrl estiver pressionado.
+A sombra leva o valor HSV da cor abaixo diretamente ao valor do tom escolhido, misturado pela opacidade. Não cria pixels nas áreas transparentes. A ordem em cada camada é **pintura → traço → sombra → esboço**. Ctrl tem prioridade sobre Tab e Shift. As duas caixas de exibir esboços começam marcadas; a referência usa 25% de opacidade e pelo menos 90% enquanto Ctrl estiver pressionado.
 
 **Navegação e histórico:** roda para zoom, botão do meio para arrastar, **F** para ajustar, **1** para 100%, **Ctrl+Z** para desfazer e **Ctrl+Y** para refazer. **B/E** selecionam pincel/borracha.
 
@@ -148,7 +149,7 @@ Crie um documento e use o botão esquerdo ou encoste a ponta da caneta sobre a p
 - **Cor** abre o seletor. O alfa da cor é multiplicado pela opacidade escolhida.
 - **Tamanho** vai de 1 a 128 pixels do documento e independe do zoom.
 - **Opacidade** vai de 0 a 100%. Dentro de um mesmo traço, a cobertura usa o maior valor aplicado em cada pixel; sobrepor outro traço acumula tinta.
-- **Pressão** pode estar desligada, controlar tamanho ou controlar opacidade. O padrão é tamanho. Eventos sem pressão utilizam força completa para manter o mouse utilizável.
+- **Pressão** pode estar desligada, controlar tamanho ou controlar opacidade. O padrão é tamanho. Traços de mouse sem pressão utilizam força completa. Depois que um gesto recebe pressão de caneta, retornar a zero mantém a ponta fina; não volta ao máximo ao levantar a caneta. Hover e soltura não acrescentam tinta.
 - **Ctrl+Z** desfaz, **Ctrl+Y** ou **Ctrl+Shift+Z** refaz. Os botões do painel têm o mesmo efeito. Um gesto completo ocupa uma operação; uma edição nova após desfazer descarta o futuro.
 - O histórico conserva até **50 operações** e **64 MiB** de blocos de imagem, incluindo o futuro disponível para refazer. As operações mais antigas são descartadas primeiro. Um traço maior que o orçamento permanece desenhado, mas não pode ser desfeito.
 - Botão direito mantido ao iniciar um traço funciona como borracha temporária. O botão lateral precisa estar mapeado para direito pelo sistema; se estiver mapeado para botão do meio, aciona navegação. Ponta invertida usa borracha quando o sistema informa esse recurso. Inclinação aparece no diagnóstico, mas o pincel redondo não muda de formato com ela.
@@ -247,7 +248,7 @@ Logo abaixo de **Camada visível**:
 
 Enquanto Ctrl estiver pressionado, todos os esboços do quadro aparecem temporariamente, mesmo com os checkboxes desmarcados. Soltar Ctrl restaura as preferências; perder o foco da janela também remove esse estado temporário. Cada esboço fica acima de sua camada e abaixo da próxima na pilha, com visibilidade independente dos pixels finais. As opções **Exibir esboço da camada** e **Exibir todos os esboços** começam marcadas em novos documentos e camadas. Projetos salvos mantêm suas preferências.
 
-Pressionar/soltar Ctrl no meio de um gesto muda o destino a partir daquele ponto; cada trecho contínuo no mesmo canal gera um item de histórico. Esboços, preferências, exclusão e duplicação participam de desfazer/refazer. Duplicar um quadro copia os esboços independentemente; criar um quadro vazio não copia os pixels. O salvamento v4 preserva todos os canais e preferências. Ctrl temporário não é salvo. **PNG, sequência PNG e onion skin usam apenas o desenho final**; esboços aparecem na visualização conforme os controles.
+Pressionar/soltar Ctrl no meio de um gesto muda o destino a partir daquele ponto; cada trecho contínuo no mesmo canal gera um item de histórico. Esboços, preferências, exclusão e duplicação participam de desfazer/refazer. Duplicar um quadro copia os esboços independentemente; criar um quadro vazio não copia os pixels. O salvamento v5 preserva todos os canais e preferências. Ctrl temporário não é salvo. **PNG, sequência PNG e onion skin usam apenas o desenho final**; esboços aparecem na visualização conforme os controles.
 
 Validação automatizada e capturas em [esboços](docs/validation/SKETCHES.md).
 
@@ -258,14 +259,22 @@ Abaixo dos controles de esboço, **Opacidade esboço %** ajusta a intensidade da
 Nas opções de esboço, os seletores **Esboço atual** e **Outros esboços** controlam a cor de visualização: azul-claro vivo (`#42CFFF`) para a camada ativa e laranja-claro vivo (`#FFB35C`) para as demais. Trocar a camada ou navegar entre quadros atualiza esses papéis automaticamente. As duas cores valem para o documento, são salvas e possuem desfazer/refazer. A tinta original permanece intacta; apenas a cor exibida muda, preservando o alfa, a opacidade de 25% e o reforço com Ctrl. PNGs e sequências continuam sem esboços.
 
 
-**Alt** ativa a borracha temporariamente e destaca o botão correspondente. Soltar retorna à ferramenta que estava selecionada, inclusive se já era a borracha. **Ctrl+Alt** apaga apenas o esboço. A troca também funciona no meio de um gesto, com histórico por trecho; perder o foco restaura a ferramenta selecionada. **Espaço** inicia/para a animação, sem interferir na digitação ou nos diálogos. Para deslocar a página, use o botão do meio.
+**Esc** ativa a borracha temporariamente e destaca o botão correspondente. Soltar retorna à ferramenta que estava selecionada, inclusive se já era a borracha. **Ctrl+Esc** apaga apenas o esboço. A troca também funciona no meio de um gesto, com histórico por trecho; perder o foco restaura a ferramenta selecionada. **Espaço** inicia/para a animação, sem interferir na digitação ou nos diálogos. Para deslocar a página, use o botão do meio.
 
 Validação das cores e atalhos em [controles do editor](docs/validation/EDITOR_CONTROLS.md).
 
 ### Traço, pintura e sombra
 
-Cada camada de cada quadro contém traço, pintura, sombra e esboço independentes. Sem modificador, o pincel desenha no **traço**. Segure **Shift** para pintar por baixo: o diâmetro da pintura é `4 × tamanho × pressão²`, enquanto o traço no modo de pressão por tamanho usa `tamanho × pressão`. A pintura sempre usa pressão no tamanho, além da opacidade escolhida.
+Cada camada de cada quadro contém traço, pintura, sombra e esboço independentes. Sem modificador, o pincel desenha no **traço**. Segure **Shift** para pintar por baixo: o diâmetro da pintura é `4 × tamanho × pressão²`, enquanto o traço no modo de pressão por tamanho usa `tamanho × pressão`. Pintura, borracha e sombra usam a mesma curva de tamanho, além da opacidade escolhida: `4 × tamanho × pressão²`, com mínimo de 1px. Com tamanho 20, 25% de pressão dá 5px, 50% dá 20px e 100% dá 80px.
 
-Segure **Tab** para desenhar a máscara de sombra com a cor atual. Ela preserva matiz, saturação e alfa da arte abaixo e ajusta seu valor HSV para `(valor abaixo + valor do tom escolhido) / 2`; a opacidade mistura esse resultado proporcionalmente. Um tom mais claro ilumina, um mais escuro sombreia. Não cria tinta em áreas transparentes. A sombra afeta pintura/traço da própria camada e toda a arte das camadas inferiores; camadas superiores ficam acima desse efeito.
+Segure **Tab** para desenhar a máscara de sombra com a cor atual. Ela preserva matiz, saturação e alfa da arte abaixo e ajusta seu valor HSV para o valor do tom escolhido, sem média; a opacidade mistura esse resultado proporcionalmente. Um tom mais claro ilumina, um mais escuro sombreia. Não cria tinta em áreas transparentes. A sombra afeta pintura/traço da própria camada e toda a arte das camadas inferiores; camadas superiores ficam acima desse efeito.
 
-**Alt+Shift** apaga pintura; **Alt+Tab** apaga a máscara de sombra e revela a arte original. Ctrl tem prioridade (esboço), depois Tab (sombra), depois Shift (pintura). Soltar o modificador volta ao traço; mudanças durante um gesto separam o histórico por trecho. Duplicação, undo/redo, salvamento e exportação incluem as novas subcamadas. Arquivos v1–v3 abrem com a arte existente no traço.
+**Esc+Shift** apaga pintura; **Esc+Tab** apaga a máscara de sombra e revela a arte original. Ctrl tem prioridade (esboço), depois Tab (sombra), depois Shift (pintura). Soltar o modificador volta ao traço; mudanças durante um gesto separam o histórico por trecho. Duplicação, undo/redo, salvamento e exportação incluem as novas subcamadas. Arquivos v1–v3 abrem com a arte existente no traço.
+
+### Conta-gotas e paleta de cores
+
+Segure **Alt** e clique ou arraste sobre a arte para amostrar a composição final das camadas visíveis do quadro atual. Transparência, cores de referência dos esboços e onion skin não substituem a cor escolhida. A lupa fixa de **4×** aparece acima do painel direito, fora do canvas, com mira, coordenadas e hexadecimal. Soltar Alt ou perder o foco fecha a lupa; escolher cor não pinta nem apaga.
+
+A paleta **Última + dominantes** começa pela última cor escolhida (borda clara), seguida de até sete cores representativas obtidas por k-means RGB ponderado pela cobertura e alfa dos pixels finais. Clique numa amostra para usar essa cor. A paleta se recalcula após desenho, undo/redo, alterações de camadas e troca de quadro; não é uma fila de cores repetidas. A extração é determinística e limitada a uma amostra de blocos/pixels para manter a interface responsiva. A última cor fica salva no `.tdraw`; os clusters são reconstruídos ao abrir. Escolher cor não cria operações no histórico de desenho.
+
+**Esc** agora é a borracha temporária. Em diálogos, Esc mantém a função de cancelar. A borracha, inclusive ponta invertida, e o sombreamento usam a mesma resposta gradual de pressão da pintura.

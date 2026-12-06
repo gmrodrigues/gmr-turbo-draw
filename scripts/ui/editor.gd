@@ -6,6 +6,8 @@ const LayerPanel = preload("res://scripts/ui/layer_panel.gd")
 const FileWorkflow = preload("res://scripts/ui/file_workflow.gd")
 const Timeline = preload("res://scripts/ui/timeline.gd")
 const Playback = preload("res://scripts/animation/playback.gd")
+const ColorHistory = preload("res://scripts/ui/color_history.gd")
+const PickerLoupe = preload("res://scripts/ui/picker_loupe.gd")
 const HelpGuide = preload("res://scripts/ui/help_guide.gd")
 const CanvasView = preload("res://scripts/ui/canvas_view.gd")
 var canvas: Control
@@ -31,6 +33,8 @@ var files: Node
 var timeline: VBoxContainer
 var playback: Node
 var help_guide: Node
+var color_history: VBoxContainer
+var picker_loupe: VBoxContainer
 
 func _ready() -> void:
 	Input.use_accumulated_input = false
@@ -84,9 +88,16 @@ func _ready() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
 	column.add_child(body)
+	var left_column := VBoxContainer.new()
+	left_column.custom_minimum_size.x = 170
+	body.add_child(left_column)
+	var tool_scroll := ScrollContainer.new()
+	tool_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tool_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_column.add_child(tool_scroll)
 	var tools := VBoxContainer.new()
-	tools.custom_minimum_size.x = 142
-	body.add_child(tools)
+	tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tool_scroll.add_child(tools)
 	tools.add_child(label("FERRAMENTAS", 13))
 	brush_button = button("Pincel · B", func(): select_tool(false))
 	brush_button.toggle_mode = true
@@ -99,8 +110,11 @@ func _ready() -> void:
 	color_button = ColorPickerButton.new()
 	color_button.color = Color("293b69")
 	color_button.custom_minimum_size.y = 32
-	color_button.color_changed.connect(func(value: Color): canvas.brush_color = value)
+	color_button.color_changed.connect(choose_color)
 	tools.add_child(color_button)
+	color_history = ColorHistory.new()
+	tools.add_child(color_history)
+	color_history.color_selected.connect(choose_color)
 	tools.add_child(label("Tamanho · px", 13))
 	size_input = SpinBox.new()
 	size_input.min_value = 1
@@ -122,9 +136,10 @@ func _ready() -> void:
 	pressure_input.select(1)
 	pressure_input.item_selected.connect(func(index: int): canvas.pressure_mode = index)
 	tools.add_child(pressure_input)
-	tools.add_spacer(false)
-	tools.add_child(label("NAVEGAÇÃO", 13))
-	tools.add_child(label("Ctrl: esboço · Alt: borracha\nShift: pintura · Tab: sombra\nRoda: zoom · Meio: pan\nEspaço: iniciar/parar\nF: ajustar · 1: 100%", 13))
+	var navigation := VBoxContainer.new()
+	left_column.add_child(navigation)
+	navigation.add_child(label("NAVEGAÇÃO", 13))
+	navigation.add_child(label("Ctrl: esboço\nAlt: conta-gotas\nEsc: borracha\nShift: pintura · Tab: sombra\nRoda: zoom · Meio: pan\nEspaço: iniciar/parar\nF: ajustar · 1: 100%", 13))
 	canvas = CanvasView.new()
 	canvas.name = "CanvasView"
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -134,13 +149,22 @@ func _ready() -> void:
 	canvas.stroke_finished.connect(diagnostics.stroke_finished)
 	canvas.temporary_eraser_changed.connect(_update_tool_buttons)
 	canvas.view_changed.connect(func(): zoom_info.text = "%d%%" % roundi(canvas.zoom * 100) if canvas.document != null else "—")
+	var right_column := VBoxContainer.new()
+	right_column.custom_minimum_size.x = 230
+	body.add_child(right_column)
+	picker_loupe = PickerLoupe.new()
+	right_column.add_child(picker_loupe)
 	var sidebar := ScrollContainer.new()
 	sidebar.custom_minimum_size.x = 230
 	sidebar.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(sidebar)
+	sidebar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_column.add_child(sidebar)
 	var panel := VBoxContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sidebar.add_child(panel)
+	canvas.picker_changed.connect(func(active: bool): picker_loupe.visible = active)
+	canvas.picker_sample.connect(picker_loupe.update_sample)
+	canvas.color_picked.connect(choose_color)
 	panel.add_child(label("DOCUMENTO", 13))
 	document_info = label("Nenhum documento", 14)
 	panel.add_child(document_info)
@@ -312,13 +336,18 @@ func fit_canvas() -> void:
 func reset_canvas() -> void:
 	canvas.actual_size()
 
+func choose_color(value: Color) -> void:
+	canvas.brush_color = value
+	color_button.color = value
+	color_history.choose(value)
+
 func select_tool(erasing: bool) -> void:
 	canvas.finish_stroke()
 	canvas.eraser = erasing
 	_update_tool_buttons()
 
 func _update_tool_buttons(_temporary := false) -> void:
-	var erasing: bool = canvas.eraser or canvas.alt_held
+	var erasing: bool = canvas.eraser or canvas.escape_held
 	brush_button.button_pressed = not erasing
 	eraser_button.button_pressed = erasing
 
@@ -368,6 +397,8 @@ func install_document(document: Resource, path: String) -> void:
 		canvas.document.history_changed.disconnect(_update_history)
 	canvas.set_document(document)
 	files.document_path = path
+	color_history.set_document(document)
+	choose_color(document.last_chosen_color)
 	document.history_changed.connect(_update_history)
 	layer_panel.bind(document)
 	timeline.bind(document)

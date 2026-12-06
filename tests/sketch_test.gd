@@ -113,7 +113,7 @@ func run() -> void:
 	for name in reader.get_files():
 		if name.ends_with(".png"): blocks[name] = reader.read_file(name)
 	reader.close()
-	check(metadata.version == 4, "Escrita declara versão 4 para evitar perda em leitores antigos")
+	check(metadata.version == 5, "Escrita declara versão 5 para evitar perda em leitores antigos")
 	var invalid := metadata.duplicate(true)
 	invalid.frames[0].layers[0].sketch_visible = "sim"
 	var broken := temp_dir.path_join("broken.tdraw")

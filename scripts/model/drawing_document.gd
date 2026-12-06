@@ -24,6 +24,7 @@ const DEFAULT_CURRENT_SKETCH_COLOR := Color("42cfff")
 const DEFAULT_OTHER_SKETCH_COLOR := Color("ffb35c")
 var current_sketch_color := DEFAULT_CURRENT_SKETCH_COLOR
 var other_sketch_color := DEFAULT_OTHER_SKETCH_COLOR
+var last_chosen_color := Color("293b69")
 var show_all_sketches := true
 var layers: Array[Resource]:
 	get:
@@ -130,7 +131,7 @@ func get_pixel(point: Vector2i, frame_id := -1) -> Color:
 func _shade_color(base: Color, tone: Color, opacity: float) -> Color:
 	if base.a <= 0 or tone.a <= 0:
 		return base
-	return Color.from_hsv(base.h, base.s, lerpf(base.v, (base.v + tone.v) / 2.0, tone.a * opacity), base.a)
+	return Color.from_hsv(base.h, base.s, lerpf(base.v, tone.v, tone.a * opacity), base.a)
 
 # Change HSV value only; retain hue, saturation and alpha of the artwork below.
 func _shade_tile(result: Image, mask: Image, opacity: float) -> Image:
@@ -197,7 +198,8 @@ func composite_image(frame_id := -1) -> Image:
 	var image := Image.create(dimensions.x, dimensions.y, false, Image.FORMAT_RGBA8)
 	for key in composite_keys(frame_id):
 		var source := composite_tile(key, frame_id)
-		image.blit_rect(source, Rect2i(0, 0, TILE_SIZE, TILE_SIZE), key * TILE_SIZE)
+		if source != null:
+			image.blit_rect(source, Rect2i(0, 0, TILE_SIZE, TILE_SIZE), key * TILE_SIZE)
 	return image
 
 func _layer_snapshot() -> Dictionary:

@@ -1,4 +1,4 @@
-# Projeto Turbo Draw `.tdraw`, versões 1, 2, 3 e 4
+# Projeto Turbo Draw `.tdraw`, versões 1, 2, 3, 4 e 5
 
 Um arquivo `.tdraw` é um ZIP padrão com manifesto JSON UTF-8 e imagens PNG de blocos. Não usa a desserialização de Resources ou scripts. A abertura nunca extrai caminhos para o sistema de arquivos; somente entradas declaradas e canônicas são lidas pelo ZIPReader.
 
@@ -115,3 +115,11 @@ São preferências do documento com histórico; o papel atual/demais depende da 
 A escrita passa a v4 para impedir abertura incompleta em leitores antigos. Mantém campos de v3, com `tiles` para o traço e dois arrays obrigatórios por camada: `paint_tiles` e `shadow_tiles`. Seus caminhos canônicos são `frames/<frame>/layers/<layer>/paint/<x>_<y>.png` e `frames/<frame>/layers/<layer>/shadow/<x>_<y>.png`. Compartilham o limite global de blocos, validação PNG, coordenadas e memória. v1–v3 continuam aceitos, recebendo pintura/sombra vazias.
 
 Ordem por camada: pintura, traço, máscara de sombra, esboço opcional. A máscara usa RGB para armazenar o tom e alfa para cobertura. A composição altera apenas o valor HSV da arte já composta abaixo: interpolar entre valor original e média com o tom, usando alfa da máscara × opacidade da camada. Alfa original, matiz e saturação são preservados.
+
+O campo opcional de raiz `last_chosen_color` guarda a última cor do pincel em oito dígitos hexadecimais RGBA. Ausência usa `293b69ff`; valores inválidos são rejeitados. A paleta k-means é derivada dos pixels finais do quadro atual e não precisa ser serializada. A escolha é uma preferência de ferramenta, sem operação extra de undo.
+
+## Versão 5: valor previsível de sombra
+
+O formato gravado passa a v5 para identificar a nova semântica da sombra. Não há média com o tom abaixo: `V_final = lerp(V_base, V_tom, alfa_máscara × opacidade_camada)`. Em cobertura total, o valor final é exatamente o do tom escolhido; reaplicar esse tom não escurece novamente. Matiz, saturação e alfa vêm da arte abaixo.
+
+Leitura de v1–v4 continua disponível. Máscaras antigas conservam seus tons armazenados, agora interpretados como valores alvo diretos; portanto a aparência das sombras antigas pode mudar, conforme a nova regra solicitada. Leitores anteriores rejeitam v5 para evitar uma abertura silenciosa usando a fórmula antiga.

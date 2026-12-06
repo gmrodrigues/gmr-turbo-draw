@@ -3,7 +3,7 @@ extends RefCounted
 const Document = preload("res://scripts/model/drawing_document.gd")
 const Layer = preload("res://scripts/model/drawing_layer.gd")
 const FORMAT := "gmr-turbo-draw"
-const VERSION := 4
+const VERSION := 5
 const MAX_ARCHIVE_BYTES := 256 * 1024 * 1024
 const MAX_MANIFEST_BYTES := 4 * 1024 * 1024
 const MAX_TILES := 16384
@@ -99,7 +99,7 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 	if parser.parse(reader.read_file("manifest.json").get_string_from_utf8()) != OK or not parser.data is Dictionary:
 		return _failure("Manifesto JSON inválido.")
 	var data: Dictionary = parser.data
-	if data.get("format") != FORMAT or not _integer(data.get("version")) or (data.version != 1 and data.version != 2 and data.version != 3 and data.version != VERSION):
+	if data.get("format") != FORMAT or not _integer(data.get("version")) or (data.version != 1 and data.version != 2 and data.version != 3 and data.version != 4 and data.version != VERSION):
 		return _failure("Formato ou versão de projeto não suportado.")
 	if not _integer(data.get("width")) or not _integer(data.get("height")) or data.width < 1 or data.height < 1 or data.width > Document.MAX_DIMENSION or data.height > Document.MAX_DIMENSION:
 		return _failure("Dimensões do projeto inválidas.")
@@ -136,6 +136,13 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 				if digit not in "0123456789abcdef":
 					return _failure("Cor de esboço inválida.")
 			document.set(field, Color("#" + value))
+	var selected: Variant = data.get("last_chosen_color", "293b69ff")
+	if not selected is String or selected.length() != 8:
+		return _failure("Última cor escolhida inválida.")
+	for digit in selected.to_lower():
+		if digit not in "0123456789abcdef":
+			return _failure("Última cor escolhida inválida.")
+	document.last_chosen_color = Color("#" + selected)
 	var expected: Dictionary = {"manifest.json": true}
 	var frame_ids: Dictionary = {}
 	var layer_ids: Dictionary = {}
@@ -252,7 +259,7 @@ static func save_project(document: Resource, path: String) -> String:
 	if path.is_empty():
 		return "Escolha um caminho para salvar."
 	var data := {"format": FORMAT, "version": VERSION, "width": document.dimensions.x, "height": document.dimensions.y,
-		"active_frame_id": document.active_frame_id, "fps": document.fps, "loop": document.loop, "show_all_sketches": document.show_all_sketches, "current_sketch_color": document.current_sketch_color.to_html(false), "other_sketch_color": document.other_sketch_color.to_html(false), "frames": []}
+		"last_chosen_color": document.last_chosen_color.to_html(true), "active_frame_id": document.active_frame_id, "fps": document.fps, "loop": document.loop, "show_all_sketches": document.show_all_sketches, "current_sketch_color": document.current_sketch_color.to_html(false), "other_sketch_color": document.other_sketch_color.to_html(false), "frames": []}
 	var count := 0
 	for frame in document.frames:
 		var frame_spec := {"id": frame.id, "duration_ticks": frame.duration_ticks, "active_layer_id": frame.active_layer_id, "layers": []}
