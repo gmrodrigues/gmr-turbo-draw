@@ -83,7 +83,7 @@ O quadriculado representa a transparência e o fundo escuro representa o espaço
 | Botão do meio + arrastar | Mover visualização |
 | Espaço + botão esquerdo + arrastar | Mover visualização |
 | F ou botão Ajustar | Enquadrar a página; acompanha redimensionamento |
-| 1 ou botão 100% | Um pixel do documento por pixel da visualização |
+| 0 ou botão 100% | Um pixel do documento por pixel da visualização |
 | Arquivo → Sair | Encerrar a aplicação |
 
 Os atalhos de navegação não atuam durante o diálogo. Navegação não altera o documento. Pincel, borracha e cores estão descritos na seção M2; camadas e arquivos estão descritos na seção M3, animação na M4 e formas e grade na M6.
@@ -190,7 +190,7 @@ A substituição exige confirmação e aceita somente uma pasta de sequência re
 
 Escolha uma forma na paleta **FORMAS**, no painel de ferramentas, ou pelo atalho. Encoste a caneta (ou pressione o botão esquerdo) na página, arraste e solte. Durante o arrasto aparece uma prévia; os pixels só mudam ao soltar.
 
-| Forma | Atalho | Arrasto define | Com Shift |
+| Forma | Atalho | Arrasto define | Com opção 1 |
 | --- | --- | --- | --- |
 | Reta | L | início e fim | ângulo em múltiplos de 45° |
 | Retângulo | R | caixa entre os cantos | quadrado |
@@ -200,8 +200,8 @@ Escolha uma forma na paleta **FORMAS**, no painel de ferramentas, ou pelo atalho
 | Círculo | C | diâmetro pelo maior eixo | — (sempre regular) |
 | Elipse | O | caixa | círculo |
 
-- **Alt** usa o ponto inicial como centro da forma (na reta, como ponto médio). Alguns gerenciadores de janela do Linux usam Alt + arrasto para mover janelas.
-- **Preencher · P** alterna entre contorno e forma preenchida. A reta é sempre contorno.
+- **2** alterna o uso do ponto inicial como centro da forma (na reta, como ponto médio). As formas não usam mais Shift ou Alt como modificadores.
+- **Preencher · 3** alterna entre contorno e forma preenchida. A reta é sempre contorno.
 - A forma usa a cor, o tamanho e a opacidade atuais, afeta somente a camada ativa e é recortada à página. A pressão não altera formas.
 - Ponta invertida ou botão lateral mapeado para direito transformam a forma em borracha.
 - **Esc** ou perda de foco cancela a prévia. Clique sem arrasto não cria forma. Cada forma é uma operação de Desfazer.
@@ -211,7 +211,7 @@ Escolha uma forma na paleta **FORMAS**, no painel de ferramentas, ou pelo atalho
 
 O painel **GRADE**, na barra lateral, controla:
 
-- **Mostrar grade · Shift+G** e **Ímã da grade · G**.
+- **4** alterna a grade e **5** alterna o ímã nas formas. No pincel e na borracha, **1** alterna a grade e **2** alterna o ímã das formas.
 - **Cartesiana (x, y)**: espaçamento X e Y em pixels do documento.
 - **Polar (r, θ)**: passo do raio em pixels e passo do ângulo em graus. A grade mostra círculos concêntricos e raios a partir da origem.
 - **Origem X/Y**: posição da origem, em pixels a partir do canto superior esquerdo da página. Novos documentos começam com a origem no centro.
@@ -219,3 +219,15 @@ O painel **GRADE**, na barra lateral, controla:
 As coordenadas do cursor aparecem ao lado do zoom: `x · y` na cartesiana ou `r · θ` na polar. Elas são relativas à origem, com **Y para cima** e ângulo anti-horário a partir do eixo X, como num gráfico de matemática. Com o ímã ligado, o início e o fim de cada forma encaixam no ponto mais próximo da grade: interseção cartesiana, ou raio e ângulo arredondados na polar. Um marcador laranja mostra o ponto de encaixe. O pincel livre não é afetado.
 
 A grade e o marcador são apenas visualização: não entram nos pixels, no PNG nem na sequência exportada. As configurações são salvas no projeto `.tdraw` e marcam o documento como alterado, mas não ocupam o histórico de Desfazer. Espaçamentos e passo do raio vão de 2 a 1024 px, e o passo do ângulo de 1° a 90°. Quando o zoom deixa as linhas muito próximas, a tela mostra uma a cada duas, quatro etc. Consulte [a validação M6](docs/validation/M6.md).
+
+### Opções numéricas e barra de contexto
+
+A barra inferior mostra as opções da ferramenta selecionada e seu estado ligado/desligado. Pressione e solte o número para alternar; não é necessário manter a tecla pressionada. As opções continuam ativas até serem alternadas novamente. É possível mudar proporção, centro e preenchimento durante a prévia do arrasto, antes de soltar a caneta.
+
+| Ferramenta | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| Formas fechadas | Proporção | Desenhar pelo centro | Preencher | Mostrar grade | Ímã |
+| Reta | Ângulo de 45° | Desenhar pelo centro | — | Mostrar grade | Ímã |
+| Pincel e borracha | Mostrar grade | Ímã das formas | — | — | — |
+
+O zoom de 100% passa para **0**. Shift, Alt, G e P deixam de acionar as opções das formas e da grade. Esc continua cancelando uma forma em andamento. Os números digitados em campos e diálogos não alteram a ferramenta. Os atalhos de arquivos e histórico, como Ctrl+S e Ctrl+Z, permanecem disponíveis.

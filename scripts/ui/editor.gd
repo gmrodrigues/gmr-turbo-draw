@@ -10,6 +10,7 @@ const CanvasView = preload("res://scripts/ui/canvas_view.gd")
 const Shape = preload("res://scripts/drawing/shape.gd")
 const Grid = preload("res://scripts/model/drawing_grid.gd")
 const SHAPE_LABELS := ["Reta", "Retâng.", "Quadr.", "Losango", "Triâng.", "Círculo", "Elipse"]
+var context_info: Label
 var canvas: Control
 var document_info: Label
 var zoom_info: Label
@@ -60,7 +61,7 @@ func _ready() -> void:
 		margin.add_theme_constant_override("margin_" + side, 14)
 	add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 8)
 	margin.add_child(column)
 	var header := HBoxContainer.new()
 	column.add_child(header)
@@ -87,7 +88,7 @@ func _ready() -> void:
 	popup.id_pressed.connect(_file_menu)
 	menus.add_child(button("Novo documento", show_new_document))
 	menus.add_child(button("Ajustar · F", fit_canvas))
-	menus.add_child(button("100% · 1", reset_canvas))
+	menus.add_child(button("100% · 0", reset_canvas))
 	zoom_info = label("—", 14)
 	menus.add_child(zoom_info)
 	coord_info = label("", 14)
@@ -119,15 +120,18 @@ func _ready() -> void:
 	for kind in range(Shape.NAMES.size()):
 		var shape_button := button("%s %s" % [SHAPE_LABELS[kind], Shape.KEY_LABELS[kind]], select_shape.bind(kind))
 		shape_button.toggle_mode = true
-		shape_button.tooltip_text = "%s (%s) · arraste na página\nShift: proporção · Alt: a partir do centro · Esc: cancelar" % [Shape.NAMES[kind], Shape.KEY_LABELS[kind]]
+		shape_button.tooltip_text = "%s (%s) · arraste na página\n1: proporção · 2: a partir do centro · 3: preencher · Esc: cancelar" % [Shape.NAMES[kind], Shape.KEY_LABELS[kind]]
 		shape_button.add_theme_font_size_override("font_size", 12)
 		shape_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		shape_button.clip_text = true
 		shapes.add_child(shape_button)
 		shape_buttons.append(shape_button)
 	fill_input = CheckBox.new()
-	fill_input.text = "Preencher · P"
-	fill_input.toggled.connect(func(value: bool): canvas.shape_filled = value)
+	fill_input.text = "Preencher · 3"
+	fill_input.toggled.connect(func(value: bool):
+		canvas.shape_filled = value
+		canvas.queue_redraw()
+		_update_context())
 	tools.add_child(fill_input)
 	tools.add_child(label("Cor", 13))
 	color_button = ColorPickerButton.new()
@@ -158,7 +162,7 @@ func _ready() -> void:
 	tools.add_child(pressure_input)
 	tools.add_spacer(false)
 	tools.add_child(label("NAVEGAÇÃO", 13))
-	tools.add_child(label("Roda: zoom\nMeio / Espaço: pan\nF: ajustar · 1: 100%", 13))
+	tools.add_child(label("Roda: zoom\nMeio / Espaço: pan\nF: ajustar · 0: 100%", 13))
 	canvas = CanvasView.new()
 	canvas.name = "CanvasView"
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -212,7 +216,12 @@ func _ready() -> void:
 		canvas.show_frame(identifier)
 		timeline.show_preview(identifier))
 	playback.changed.connect(_preview_changed)
-	column.add_child(label("Ctrl+S: salvar projeto  •  Arquivo: abrir / importar / exportar  •  Ctrl+N: novo", 13))
+	context_info = label("", 13)
+	context_info.name = "ToolContext"
+	context_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	context_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(context_info)
+	_update_context()
 	files = FileWorkflow.new()
 	add_child(files)
 	files.setup(self)
@@ -306,15 +315,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			undo()
 	elif event.ctrl_pressed and event.keycode == KEY_Y:
 		redo()
-	elif event.keycode == KEY_G and not event.ctrl_pressed and not event.alt_pressed:
-		if event.shift_pressed:
-			set_grid({"visible": not grid_visible_input.button_pressed})
-		else:
-			set_grid({"magnet": not grid_magnet_input.button_pressed})
+	elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5] and not event.ctrl_pressed and not event.alt_pressed and not event.shift_pressed and not event.meta_pressed:
+		if not _context_option(int(event.keycode - KEY_1 + 1)):
+			return
 	elif event.keycode in Shape.KEYS and not event.ctrl_pressed and not event.alt_pressed and not event.shift_pressed:
 		select_shape(Shape.KEYS.find(event.keycode))
-	elif event.keycode == KEY_P and not event.ctrl_pressed and not event.alt_pressed:
-		fill_input.button_pressed = not fill_input.button_pressed
 	elif event.keycode == KEY_B and not event.ctrl_pressed and not event.alt_pressed:
 		select_tool(false)
 	elif event.keycode == KEY_E and not event.ctrl_pressed and not event.alt_pressed:
@@ -323,7 +328,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		show_new_document()
 	elif event.keycode == KEY_F and not event.ctrl_pressed and not event.alt_pressed:
 		fit_canvas()
-	elif event.keycode == KEY_1 and not event.ctrl_pressed and not event.alt_pressed:
+	elif event.keycode == KEY_0 and not event.ctrl_pressed and not event.alt_pressed:
 		reset_canvas()
 	else:
 		return
@@ -353,15 +358,16 @@ func _update_tool_buttons() -> void:
 	for kind in range(shape_buttons.size()):
 		shape_buttons[kind].button_pressed = canvas.shape_kind == kind
 	canvas.queue_redraw()
+	_update_context()
 
 func _build_grid_panel(panel: VBoxContainer) -> void:
 	panel.add_child(label("GRADE", 13))
 	grid_visible_input = CheckBox.new()
-	grid_visible_input.text = "Mostrar grade · Shift+G"
+	grid_visible_input.text = "Mostrar grade"
 	grid_visible_input.toggled.connect(func(value: bool): set_grid({"visible": value}))
 	panel.add_child(grid_visible_input)
 	grid_magnet_input = CheckBox.new()
-	grid_magnet_input.text = "Ímã da grade · G"
+	grid_magnet_input.text = "Ímã da grade"
 	grid_magnet_input.toggled.connect(func(value: bool): set_grid({"magnet": value}))
 	panel.add_child(grid_magnet_input)
 	grid_mode_input = OptionButton.new()
@@ -408,6 +414,7 @@ func set_grid(values: Dictionary) -> void:
 		push_warning(error)
 	_sync_grid()
 	canvas.queue_redraw()
+	_update_context()
 
 func _sync_grid() -> void:
 	var document: Resource = canvas.document
@@ -430,6 +437,7 @@ func _sync_grid() -> void:
 		control.disabled = not enabled
 	cartesian_box.visible = grid.mode == Grid.Mode.CARTESIAN
 	polar_box.visible = grid.mode == Grid.Mode.POLAR
+	_update_context()
 	if enabled and canvas.hovering:
 		_cursor_moved(canvas.hover_point, true)
 
@@ -542,6 +550,7 @@ func stop_preview() -> void:
 		playback.stop()
 
 func _preview_changed() -> void:
+	call_deferred("_update_context")
 	canvas.editing_enabled = not playback.playing
 	timeline.playing = playback.playing
 	timeline.refresh()
@@ -554,3 +563,58 @@ func _preview_changed() -> void:
 		timeline.show_preview(playback.displayed_frame_id)
 	else:
 		canvas.show_frame(-1)
+
+# Numeric options are toggles, scoped to the selected tool. They never reuse
+# Shift/Alt/Ctrl or consume text typed into a field or an open dialog.
+func _context_option(number: int) -> bool:
+	if canvas.document == null or not canvas.editing_enabled:
+		return false
+	if canvas.shape_kind < 0:
+		if number == 1:
+			set_grid({"visible": not canvas.document.grid.visible})
+		elif number == 2:
+			set_grid({"magnet": not canvas.document.grid.magnet})
+		else:
+			return false
+	else:
+		match number:
+			1: canvas.shape_proportional = not canvas.shape_proportional
+			2: canvas.shape_centered = not canvas.shape_centered
+			3:
+				if not Shape.closed(canvas.shape_kind):
+					return false
+				fill_input.button_pressed = not fill_input.button_pressed
+			4: set_grid({"visible": not canvas.document.grid.visible})
+			5: set_grid({"magnet": not canvas.document.grid.magnet})
+			_: return false
+	canvas.queue_redraw()
+	_update_context()
+	return true
+
+func _option_text(number: int, title: String, enabled: bool) -> String:
+	return "%d · %s [%s]" % [number, title, "ligado" if enabled else "desligado"]
+
+func _update_context() -> void:
+	if context_info == null:
+		return
+	if canvas.document == null:
+		context_info.text = "Crie ou abra um documento para ver as opções da ferramenta."
+		return
+	if not canvas.editing_enabled:
+		context_info.text = "Animação em reprodução · Enter para parar"
+		return
+	var grid = canvas.document.grid
+	var options := PackedStringArray()
+	var title := "Borracha" if canvas.eraser else "Pincel"
+	if canvas.shape_kind >= 0:
+		title = Shape.NAMES[canvas.shape_kind]
+		options.append(_option_text(1, "Ângulo de 45°" if canvas.shape_kind == Shape.Kind.LINE else "Proporção", canvas.shape_proportional))
+		options.append(_option_text(2, "Do centro", canvas.shape_centered))
+		if Shape.closed(canvas.shape_kind):
+			options.append(_option_text(3, "Preencher", canvas.shape_filled))
+		options.append(_option_text(4, "Grade", grid.visible))
+		options.append(_option_text(5, "Ímã", grid.magnet))
+	else:
+		options.append(_option_text(1, "Grade", grid.visible))
+		options.append(_option_text(2, "Ímã das formas", grid.magnet))
+	context_info.text = title + "  |  " + "  ·  ".join(options) + ("  |  Números: alternar · Esc: cancelar arrasto" if canvas.shape_kind >= 0 else "  |  Números: alternar")

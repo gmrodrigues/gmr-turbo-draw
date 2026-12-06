@@ -14,9 +14,9 @@ static func closed(kind: int) -> bool:
 static func _direction(value: float) -> float:
 	return -1.0 if value < 0 else 1.0
 
-# Shift (proportional): line snaps to 45°, square box for rhombus and ellipse,
+# Proportional option: line snaps to 45°, square box for rhombus and ellipse,
 # equilateral triangle. Square and circle are always regular.
-# Alt (centered): the drag start is the center instead of a corner or endpoint.
+# Centered option: the drag start is the center instead of a corner or endpoint.
 static func points(kind: int, start: Vector2, end: Vector2, proportional := false, centered := false) -> PackedVector2Array:
 	var delta := end - start
 	if kind == Kind.LINE:

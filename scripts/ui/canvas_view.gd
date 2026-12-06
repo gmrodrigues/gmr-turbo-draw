@@ -201,18 +201,14 @@ func snap_point(point: Vector2) -> Vector2:
 		return point
 	return document.grid.snap(point)
 
-func _begin_shape(point: Vector2, event: InputEventWithModifiers) -> void:
+func _begin_shape(point: Vector2, _event: InputEventWithModifiers) -> void:
 	shaping = true
 	shape_start = snap_point(point)
 	shape_end = shape_start
-	shape_proportional = event.shift_pressed
-	shape_centered = event.alt_pressed
 	queue_redraw()
 
-func _update_shape(point: Vector2, event: InputEventWithModifiers) -> void:
+func _update_shape(point: Vector2, _event: InputEventWithModifiers) -> void:
 	shape_end = snap_point(point)
-	shape_proportional = event.shift_pressed
-	shape_centered = event.alt_pressed
 	queue_redraw()
 
 func current_shape() -> PackedVector2Array:
@@ -259,10 +255,6 @@ func _input(event: InputEvent) -> void:
 		elif event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
 			cancel_shape()
 			get_viewport().set_input_as_handled()
-		elif event is InputEventKey and event.keycode in [KEY_SHIFT, KEY_ALT]:
-			shape_proportional = event.shift_pressed if event.keycode != KEY_SHIFT else event.pressed
-			shape_centered = event.alt_pressed if event.keycode != KEY_ALT else event.pressed
-			queue_redraw()
 		return
 	if event is InputEventMouseMotion and stroke != null:
 		_sample_motion(event)

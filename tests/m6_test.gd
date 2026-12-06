@@ -48,7 +48,7 @@ func drag(from: Vector2, to: Vector2, shift := false, alt := false) -> void:
 	pointer(to, false, shift, alt)
 
 func shift_g() -> void:
-	await key(KEY_G, false, true)
+	await key(KEY_1 if app.canvas.shape_kind < 0 else KEY_4)
 
 func v3_manifest(grid: Variant) -> Dictionary:
 	return {"format": Store.FORMAT, "version": 3, "width": 70, "height": 71, "active_frame_id": 1, "fps": 12, "loop": true, "grid": grid,
@@ -236,20 +236,24 @@ func run() -> void:
 	drag(Vector2(200, 50), Vector2(260, 70))
 	check(active.get_pixel(Vector2i(230, 110)).a > 0.99, "Quadrado usa o maior lado do arrasto")
 	await key(KEY_O)
-	drag(Vector2(300, 60), Vector2(360, 80), true)
-	check(active.get_pixel(Vector2i(330, 120)).a > 0.99, "Shift torna a elipse um círculo")
+	await key(KEY_1)
+	drag(Vector2(300, 60), Vector2(360, 80))
+	await key(KEY_1)
+	check(active.get_pixel(Vector2i(330, 120)).a > 0.99, "1 torna a elipse um círculo")
 	await key(KEY_C)
-	drag(Vector2(420, 80), Vector2(450, 80), false, true)
-	check(active.get_pixel(Vector2i(420, 50)).a > 0.99 and active.get_pixel(Vector2i(420, 80)).a == 0, "Alt desenha o círculo a partir do centro")
-	await key(KEY_P)
-	check(app.fill_input.button_pressed and canvas.shape_filled, "P liga o preenchimento")
+	await key(KEY_2)
+	drag(Vector2(420, 80), Vector2(450, 80))
+	await key(KEY_2)
+	check(active.get_pixel(Vector2i(420, 50)).a > 0.99 and active.get_pixel(Vector2i(420, 80)).a == 0, "2 desenha o círculo a partir do centro")
+	await key(KEY_3)
+	check(app.fill_input.button_pressed and canvas.shape_filled, "3 liga o preenchimento")
 	await key(KEY_T)
 	drag(Vector2(40, 150), Vector2(120, 220))
 	check(active.get_pixel(Vector2i(80, 200)).a > 0.99, "Triângulo preenchido pela interface")
 	await key(KEY_D)
 	drag(Vector2(150, 150), Vector2(230, 220))
 	check(active.get_pixel(Vector2i(190, 185)).a > 0.99 and active.get_pixel(Vector2i(155, 155)).a == 0, "Losango preenchido pela interface")
-	await key(KEY_P)
+	await key(KEY_3)
 	count = active.undo_stack.size()
 	await key(KEY_Z, true)
 	check(active.get_pixel(Vector2i(190, 185)).a == 0 and active.undo_stack.size() == count - 1, "Ctrl+Z desfaz a última forma")
@@ -263,9 +267,9 @@ func run() -> void:
 
 	# Grid through the interface.
 	await shift_g()
-	check(active.grid.visible and app.grid_visible_input.button_pressed and active.is_modified(), "Shift+G mostra a grade e marca o projeto")
-	await key(KEY_G)
-	check(active.grid.magnet and app.grid_magnet_input.button_pressed, "G liga o ímã")
+	check(active.grid.visible and app.grid_visible_input.button_pressed and active.is_modified(), "4 mostra a grade e marca o projeto")
+	await key(KEY_2 if app.canvas.shape_kind < 0 else KEY_5)
+	check(active.grid.magnet and app.grid_magnet_input.button_pressed, "5 liga o ímã")
 	await key(KEY_L)
 	app.size_input.value = 20
 	drag(Vector2(52, 302), Vector2(148, 298))
@@ -275,8 +279,8 @@ func run() -> void:
 	app.grid_mode_input.select(1)
 	app.grid_mode_input.item_selected.emit(1)
 	check(active.grid.mode == Grid.Mode.POLAR and app.polar_box.visible and not app.cartesian_box.visible, "Interface alterna para coordenadas polares")
-	await key(KEY_G)
-	check(not active.grid.magnet, "G desliga o ímã")
+	await key(KEY_2 if app.canvas.shape_kind < 0 else KEY_5)
+	check(not active.grid.magnet, "5 desliga o ímã")
 	var hover := InputEventMouseMotion.new()
 	hover.position = point_on_canvas(Vector2(256 + 30, 192 - 30))
 	hover.global_position = hover.position

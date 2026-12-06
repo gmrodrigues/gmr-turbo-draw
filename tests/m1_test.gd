@@ -161,8 +161,8 @@ func run() -> void:
 	await process_frame
 	check(canvas.offset.distance_to(previous_offset + Vector2(30, 20)) < 0.01, "Espaço + arrastar desloca visualização")
 	check(canvas.document == original and original.dimensions == Vector2i(1920, 1080), "Navegação preserva documento")
-	await key(KEY_1)
-	check(is_equal_approx(canvas.zoom, 1.0), "1 retorna a 100%")
+	await key(KEY_0)
+	check(is_equal_approx(canvas.zoom, 1.0), "0 retorna a 100%")
 	await key(KEY_F)
 	await capture("regression-editor-document.png")
 	await resize_window(Vector2i(960, 640))
@@ -170,7 +170,7 @@ func run() -> void:
 	await process_frame
 	check(canvas.size.x >= 500 and canvas.size.y >= 400, "Layout mínimo 960×640 mantém tela útil")
 	check(canvas.fitting and (Vector2(original.dimensions) * canvas.zoom).x <= canvas.size.x, "Ajuste acompanha resize")
-	await key(KEY_1)
+	await key(KEY_0)
 	check(is_equal_approx(canvas.zoom, 1.0), "100% funciona após resize")
 	await key(KEY_F)
 	await capture("regression-editor-minimum.png")
