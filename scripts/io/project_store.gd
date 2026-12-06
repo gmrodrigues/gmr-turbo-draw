@@ -3,7 +3,7 @@ extends RefCounted
 const Document = preload("res://scripts/model/drawing_document.gd")
 const Layer = preload("res://scripts/model/drawing_layer.gd")
 const FORMAT := "gmr-turbo-draw"
-const VERSION := 5
+const VERSION := 6
 const MAX_ARCHIVE_BYTES := 256 * 1024 * 1024
 const MAX_MANIFEST_BYTES := 4 * 1024 * 1024
 const MAX_TILES := 16384
@@ -99,7 +99,7 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 	if parser.parse(reader.read_file("manifest.json").get_string_from_utf8()) != OK or not parser.data is Dictionary:
 		return _failure("Manifesto JSON inválido.")
 	var data: Dictionary = parser.data
-	if data.get("format") != FORMAT or not _integer(data.get("version")) or (data.version != 1 and data.version != 2 and data.version != 3 and data.version != 4 and data.version != VERSION):
+	if data.get("format") != FORMAT or not _integer(data.get("version")) or (data.version < 1 or data.version > VERSION):
 		return _failure("Formato ou versão de projeto não suportado.")
 	if not _integer(data.get("width")) or not _integer(data.get("height")) or data.width < 1 or data.height < 1 or data.width > Document.MAX_DIMENSION or data.height > Document.MAX_DIMENSION:
 		return _failure("Dimensões do projeto inválidas.")
@@ -123,7 +123,8 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 	document.frames.clear()
 	document.fps = fps
 	document.loop = loop
-	if data.version >= 3:
+	var legacy_grid: bool = data.version == 3 and data.has("grid") and not data.has("show_all_sketches")
+	if data.version >= 3 and not legacy_grid:
 		if not data.get("show_all_sketches") is bool:
 			return _failure("Visibilidade global dos esboços inválida.")
 		document.show_all_sketches = data.show_all_sketches
@@ -155,7 +156,7 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 		var frame := Document.Frame.new(int(spec.id))
 		frame.duration_ticks = int(spec.duration_ticks)
 		var prefix := "" if data.version == 1 else "frames/%d/" % frame.id
-		var error := _read_layers(spec, frame, document, reader, entries, expected, layer_ids, totals, prefix, int(data.version))
+		var error := _read_layers(spec, frame, document, reader, entries, expected, layer_ids, totals, prefix, 2 if legacy_grid else int(data.version))
 		if not error.is_empty():
 			return _failure(error)
 		frame_ids[frame.id] = true
@@ -164,6 +165,10 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 	if entries.size() != expected.size() or not frame_ids.has(active):
 		return _failure("Quadro ativo ou conteúdo extra do arquivo inválido.")
 	document.active_frame_id = active
+	if data.version >= 6 or data.has("grid"):
+		var grid_error: String = document.grid.apply(data.get("grid"), document.dimensions)
+		if not grid_error.is_empty():
+			return _failure(grid_error)
 	return {"document": document}
 
 static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Resource, reader: ZIPReader, entries: Dictionary, expected: Dictionary, ids: Dictionary, totals: Dictionary, prefix: String, version: int) -> String:
@@ -259,7 +264,7 @@ static func save_project(document: Resource, path: String) -> String:
 	if path.is_empty():
 		return "Escolha um caminho para salvar."
 	var data := {"format": FORMAT, "version": VERSION, "width": document.dimensions.x, "height": document.dimensions.y,
-		"last_chosen_color": document.last_chosen_color.to_html(true), "active_frame_id": document.active_frame_id, "fps": document.fps, "loop": document.loop, "show_all_sketches": document.show_all_sketches, "current_sketch_color": document.current_sketch_color.to_html(false), "other_sketch_color": document.other_sketch_color.to_html(false), "frames": []}
+		"last_chosen_color": document.last_chosen_color.to_html(true), "grid": document.grid.to_dictionary(), "active_frame_id": document.active_frame_id, "fps": document.fps, "loop": document.loop, "show_all_sketches": document.show_all_sketches, "current_sketch_color": document.current_sketch_color.to_html(false), "other_sketch_color": document.other_sketch_color.to_html(false), "frames": []}
 	var count := 0
 	for frame in document.frames:
 		var frame_spec := {"id": frame.id, "duration_ticks": frame.duration_ticks, "active_layer_id": frame.active_layer_id, "layers": []}

@@ -127,3 +127,11 @@ Leitura de v1–v4 continua disponível. Máscaras antigas conservam seus tons a
 ## Preservação dos traços na composição
 
 A sombra altera somente a contribuição da pintura acumulada, preservando os traços de todas as camadas e os esboços. A composição mantém contribuições RGB pré-multiplicadas separadas para pintura e traços; fontes superiores continuam ocluindo ambas na ordem normal das camadas. Bordas semitransparentes dos traços mantêm sua contribuição original. A estrutura do arquivo permanece v5; máscaras existentes passam a obedecer essa regra ao abrir.
+
+## Versão 6: grade e formas com todas as subcamadas
+
+A escrita passa a v6 e acrescenta o objeto obrigatório `grid`: `mode` (`cartesian`/`polar`), `visible`, `magnet`, `spacing_x`, `spacing_y`, `origin_x`, `origin_y`, `radius_step` e `angle_step`. Espaçamentos e raio variam de 2 a 1024 px; o passo angular, de 1 a 90°; a origem deve estar dentro das dimensões da página. A validação ocorre antes de aplicar os valores.
+
+Traço, pintura, sombra, esboço, cores e metadados da v5 permanecem preservados. Leitores anteriores rejeitam v6 para evitar perda silenciosa da grade. Projetos v1–v5 continuam aceitos e recebem a grade padrão se ela não estiver presente.
+
+A versão de teste original da PR #1 usava v3 para grade, antes de incorporar os esboços da main. Ela é identificada pela presença de `grid` e ausência de `show_all_sketches`; seus pixels são lidos como traço e a grade é validada. O v3 da main continua exigindo os campos dos esboços. A próxima gravação de ambos usa v6.

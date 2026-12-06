@@ -1,5 +1,6 @@
 extends Control
 
+signal cursor_moved(point: Vector2, inside: bool)
 signal view_changed
 signal sketch_override_changed(active: bool)
 signal temporary_eraser_changed(active: bool)
@@ -9,6 +10,18 @@ signal picker_sample(image: Image, color: Color, point: Vector2i)
 signal input_sample(info: Dictionary)
 signal stroke_finished
 const Stroke = preload("res://scripts/drawing/stroke.gd")
+const Shape = preload("res://scripts/drawing/shape.gd")
+const Grid = preload("res://scripts/model/drawing_grid.gd")
+# -1 draws freehand; otherwise a Shape.Kind placed by click and drag.
+var shape_kind := -1
+var shape_filled := false
+var shaping := false
+var shape_start := Vector2.ZERO
+var shape_end := Vector2.ZERO
+var shape_proportional := false
+var shape_centered := false
+var hover_point := Vector2.ZERO
+var hovering := false
 const Document = preload("res://scripts/model/drawing_document.gd")
 var editing_enabled := true
 var ctrl_held := false
@@ -260,11 +273,11 @@ func _gui_input(event: InputEvent) -> void:
 			side_button = event.pressed
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
-			if stroke == null:
+			if stroke == null and not shaping:
 				zoom_at(event.position, 1.15)
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
-			if stroke == null:
+			if stroke == null and not shaping:
 				zoom_at(event.position, 1.0 / 1.15)
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
@@ -277,15 +290,63 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and document != null and editing_enabled:
 			var point: Vector2 = (event.position - offset) / zoom
-			_start_stroke(point)
+			if shape_kind >= 0 and (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
+				_begin_shape(point, event)
+			else:
+				_start_stroke(point)
 			accept_event()
 	elif event is InputEventMouseMotion:
 		_sample_motion(event)
+		_hover((event.position - offset) / zoom)
 		if panning:
 			pan(event.relative)
 			accept_event()
 
+func _notification_mouse_exit() -> void:
+	hovering = false
+	cursor_moved.emit(hover_point, false)
+	queue_redraw()
+
+func _hover(point: Vector2) -> void:
+	hover_point = point
+	hovering = true
+	cursor_moved.emit(point, document != null and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point))
+	if document != null and (document.grid.visible or (document.grid.magnet and shape_kind >= 0)):
+		queue_redraw()
+
+func snap_point(point: Vector2) -> Vector2:
+	if document == null or not document.grid.magnet:
+		return point
+	return document.grid.snap(point)
+
+func _begin_shape(point: Vector2, _event: InputEventWithModifiers) -> void:
+	shaping = true
+	shape_start = snap_point(point)
+	shape_end = shape_start
+	queue_redraw()
+
+func _update_shape(point: Vector2, _event: InputEventWithModifiers) -> void:
+	shape_end = snap_point(point)
+	queue_redraw()
+
+func current_shape() -> PackedVector2Array:
+	return Shape.points(shape_kind, shape_start, shape_end, shape_proportional, shape_centered)
+
+func cancel_shape() -> void:
+	if shaping:
+		shaping = false
+		queue_redraw()
+
+func _commit_shape() -> void:
+	if not shaping:
+		return
+	shaping = false
+	if document != null and Shape.draw(document, shape_kind, current_shape(), brush_color, brush_size, brush_opacity, _erasing(), shape_filled, ctrl_held, "shadow" if tab_held else ("paint" if shift_held else "line")):
+		stroke_finished.emit()
+	queue_redraw()
+
 func finish_stroke() -> void:
+	cancel_shape()
 	if stroke == null:
 		return
 	if not stroke_has_samples:
@@ -296,6 +357,10 @@ func finish_stroke() -> void:
 	stroke_finished.emit()
 
 func _input(event: InputEvent) -> void:
+	if shaping and event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
+		cancel_shape()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey:
 		if event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE:
 			var was_erasing := escape_held
@@ -319,6 +384,22 @@ func _input(event: InputEvent) -> void:
 			_set_ctrl(true)
 		if event.alt_pressed:
 			_set_alt(true)
+	if shaping and not alt_held:
+		if event is InputEventMouseMotion:
+			if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+				_commit_shape()
+			else:
+				_sample_motion(event)
+				var point: Vector2 = (event.position - global_position - offset) / zoom
+				_hover(point)
+				_update_shape(point, event)
+			get_viewport().set_input_as_handled()
+			return
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			_update_shape((event.position - global_position - offset) / zoom, event)
+			_commit_shape()
+			get_viewport().set_input_as_handled()
+			return
 	if alt_held and event is InputEventMouseMotion:
 		_update_picker((event.position - global_position - offset) / zoom, picker_dragging)
 		get_viewport().set_input_as_handled()
@@ -348,6 +429,8 @@ func _input(event: InputEvent) -> void:
 			side_button = false
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_MOUSE_EXIT:
+		_notification_mouse_exit()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		finish_stroke()
 		_set_ctrl(false)
@@ -391,7 +474,14 @@ func _draw() -> void:
 		var tile_rect := Rect2(offset + Vector2(key * Document.TILE_SIZE) * zoom, Vector2.ONE * Document.TILE_SIZE * zoom)
 		if tile_rect.intersects(visible):
 			draw_texture_rect(textures[key], tile_rect, false)
+	if document.grid.visible and editing_enabled:
+		_draw_grid(visible)
 	draw_rect(page, Color("78859d"), false, 1.0)
+	if shaping:
+		_draw_shape_preview()
+	elif hovering and editing_enabled and shape_kind >= 0 and document.grid.magnet:
+		var marker := offset + snap_point(hover_point) * zoom
+		draw_arc(marker, 5, 0, TAU, 16, Color("ff8a3d"), 2.0, true)
 
 func _draw_onion(visible: Rect2) -> void:
 	var index: int = document.frames.find(document.active_frame())
@@ -413,3 +503,105 @@ func _draw_onion(visible: Rect2) -> void:
 						image.set_pixel(x, y, Color(tint.r, tint.g, tint.b, alpha))
 				onion_textures[cache_key] = ImageTexture.create_from_image(image)
 			draw_texture_rect(onion_textures[cache_key], rectangle, false, Color(1, 1, 1, onion_opacity))
+
+func to_screen(point: Vector2) -> Vector2:
+	return offset + point * zoom
+
+func _draw_shape_preview() -> void:
+	var shape := current_shape()
+	if shape.size() < 2:
+		return
+	var screen := PackedVector2Array()
+	for point in shape:
+		screen.append(to_screen(point))
+	var erasing := _erasing()
+	var color := Color(1, 1, 1, 0.85) if erasing else Color(brush_color, maxf(0.2, brush_color.a * brush_opacity))
+	if shape_filled and Shape.closed(shape_kind) and not erasing and Shape.area(shape) * zoom * zoom > 1.0:
+		draw_colored_polygon(screen, color)
+	else:
+		if Shape.closed(shape_kind):
+			screen.append(screen[0])
+		draw_polyline(screen, color, maxf(1.0, brush_size * zoom), true)
+	var guide := screen.duplicate()
+	if Shape.closed(shape_kind) and guide[-1] != guide[0]:
+		guide.append(guide[0])
+	draw_polyline(guide, Color(0.1, 0.12, 0.2, 0.7), 1.0, true)
+	draw_arc(to_screen(shape_start), 4, 0, TAU, 12, Color("ff8a3d"), 2.0, true)
+
+# Grid lines stay at least MIN_GAP screen pixels apart by skipping steps when
+# zoomed out, so drawing cost depends on the viewport, not the document.
+const MIN_GAP := 8.0
+const GRID_COLOR := Color(0.16, 0.24, 0.5, 0.45)
+const AXIS_COLOR := Color(0.85, 0.2, 0.2, 0.9)
+
+func _draw_grid(visible: Rect2) -> void:
+	var grid = document.grid
+	var area := Rect2((visible.position - offset) / zoom, visible.size / zoom)
+	var origin: Vector2 = grid.origin
+	if grid.mode == Grid.Mode.CARTESIAN:
+		for axis in [0, 1]:
+			var step: float = grid.spacing[axis]
+			while step * zoom < MIN_GAP:
+				step *= 2
+			var first := ceili((area.position[axis] - origin[axis]) / step)
+			var last := floori((area.end[axis] - origin[axis]) / step)
+			for k in range(first, last + 1):
+				var value: float = origin[axis] + k * step
+				var a := Vector2(value, area.position.y) if axis == 0 else Vector2(area.position.x, value)
+				var b := Vector2(value, area.end.y) if axis == 0 else Vector2(area.end.x, value)
+				draw_line(to_screen(a), to_screen(b), AXIS_COLOR if is_zero_approx(value - origin[axis]) else GRID_COLOR, 1.0)
+	else:
+		var step: float = grid.radius_step
+		while step * zoom < MIN_GAP:
+			step *= 2
+		var far := 0.0
+		for corner in [area.position, area.end, Vector2(area.position.x, area.end.y), Vector2(area.end.x, area.position.y)]:
+			far = maxf(far, origin.distance_to(corner))
+		var near := 0.0 if area.has_point(origin) else origin.distance_to(origin.clamp(area.position, area.end))
+		for k in range(maxi(1, ceili(near / step)), floori(far / step) + 1):
+			_draw_clipped_circle(origin, k * step, area)
+		var angle_step: float = grid.angle_step
+		for k in range(ceili(360.0 / angle_step)):
+			var angle := deg_to_rad(k * angle_step)
+			var tip := origin + Vector2(cos(angle), -sin(angle)) * far
+			var clipped := _clip(origin, tip, area)
+			if not clipped.is_empty():
+				draw_line(to_screen(clipped[0]), to_screen(clipped[1]), AXIS_COLOR if k == 0 else GRID_COLOR, 1.0)
+	if area.grow(1).has_point(origin):
+		var center := to_screen(origin)
+		draw_line(center - Vector2(6, 0), center + Vector2(6, 0), AXIS_COLOR, 2.0)
+		draw_line(center - Vector2(0, 6), center + Vector2(0, 6), AXIS_COLOR, 2.0)
+
+func _draw_clipped_circle(center: Vector2, radius: float, area: Rect2) -> void:
+	var count := clampi(ceili(TAU * radius * zoom / MIN_GAP), 16, 256)
+	var run := PackedVector2Array()
+	for i in range(count + 1):
+		var point := center + Vector2.from_angle(TAU * i / count) * radius
+		if area.has_point(point):
+			run.append(to_screen(point))
+		else:
+			if run.size() >= 2:
+				draw_polyline(run, GRID_COLOR, 1.0, true)
+			run.clear()
+	if run.size() >= 2:
+		draw_polyline(run, GRID_COLOR, 1.0, true)
+
+func _clip(from: Vector2, to: Vector2, area: Rect2) -> Array:
+	var delta := to - from
+	var low := 0.0
+	var high := 1.0
+	var p := [-delta.x, delta.x, -delta.y, delta.y]
+	var q := [from.x - area.position.x, area.end.x - from.x, from.y - area.position.y, area.end.y - from.y]
+	for i in range(4):
+		if is_zero_approx(p[i]):
+			if q[i] < 0:
+				return []
+		else:
+			var ratio: float = q[i] / p[i]
+			if p[i] < 0:
+				low = maxf(low, ratio)
+			else:
+				high = minf(high, ratio)
+	if low > high:
+		return []
+	return [from.lerp(to, low), from.lerp(to, high)]

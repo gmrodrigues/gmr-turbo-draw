@@ -101,29 +101,79 @@ func _stamp(center: Vector2, pressure: float) -> void:
 	for y in range(minimum.y, maximum.y + 1):
 		for x in range(minimum.x, maximum.x + 1):
 			var alpha := clampf(radius + 0.5 - (Vector2(x, y) + Vector2.ONE * 0.5).distance_to(center), 0, 1) * strength
-			if alpha <= 0:
-				continue
-			var key := Vector2i(x / Document.TILE_SIZE, y / Document.TILE_SIZE)
-			var local := Vector2i(x % Document.TILE_SIZE, y % Document.TILE_SIZE)
-			if not coverage.has(key):
-				before[key] = target_tiles[key].duplicate() if target_tiles.has(key) else null
-				coverage[key] = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RF)
-				if not target_tiles.has(key):
-					target_tiles[key] = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RGBA8)
-			var mask: Image = coverage[key]
-			if alpha <= mask.get_pixelv(local).r:
-				continue
-			mask.set_pixelv(local, Color(alpha, 0, 0))
-			var base: Color = Color.TRANSPARENT if before[key] == null else before[key].get_pixelv(local)
-			var result: Color
-			if erase:
-				result = Color(base.r, base.g, base.b, base.a * (1.0 - alpha))
-				if result.a <= 0:
-					result = Color.TRANSPARENT
-			else:
-				result = base.blend(Color(color.r, color.g, color.b, alpha))
-			target_tiles[key].set_pixelv(local, result)
-			modified[key] = true
+			if alpha > 0:
+				_paint_pixel(x, y, alpha)
+
+func fill_polygon(points: PackedVector2Array) -> void:
+	if (not sketch and not layer.visible) or points.size() < 3:
+		return
+	modified.clear()
+	var bounds := Rect2(points[0], Vector2.ZERO)
+	for point in points:
+		bounds = bounds.expand(point)
+	var x0 := maxi(0, floori(bounds.position.x))
+	var x1 := mini(document.dimensions.x - 1, ceili(bounds.end.x))
+	var y0 := maxi(0, floori(bounds.position.y))
+	var y1 := mini(document.dimensions.y - 1, ceili(bounds.end.y))
+	const SAMPLES := 4
+	for y in range(y0, y1 + 1):
+		if x0 > x1:
+			break
+		var row := PackedFloat32Array()
+		row.resize(x1 - x0 + 1)
+		for sample in range(SAMPLES):
+			var scan := y + (sample + 0.5) / SAMPLES
+			var crossings: Array[float] = []
+			for i in range(points.size()):
+				var a := points[i]
+				var b := points[(i + 1) % points.size()]
+				if (a.y <= scan) != (b.y <= scan):
+					crossings.append(a.x + (scan - a.y) / (b.y - a.y) * (b.x - a.x))
+			crossings.sort()
+			for k in range(0, crossings.size() - 1, 2):
+				var left := clampf(crossings[k], x0, x1 + 1)
+				var right := clampf(crossings[k + 1], x0, x1 + 1)
+				if right <= left:
+					continue
+				var first := floori(left)
+				var last := floori(right)
+				if first == last:
+					row[first - x0] += (right - left) / SAMPLES
+					continue
+				row[first - x0] += (first + 1 - left) / SAMPLES
+				for x in range(first + 1, mini(last, x1 + 1)):
+					row[x - x0] += 1.0 / SAMPLES
+				if last <= x1:
+					row[last - x0] += (right - last) / SAMPLES
+		for x in range(x0, x1 + 1):
+			var cover := minf(row[x - x0], 1.0)
+			if cover > 0.001:
+				_paint_pixel(x, y, cover * opacity)
+	document.pixels_changed.emit(modified.keys())
+
+func _paint_pixel(x: int, y: int, alpha: float) -> void:
+	var key := Vector2i(x / Document.TILE_SIZE, y / Document.TILE_SIZE)
+	var local := Vector2i(x % Document.TILE_SIZE, y % Document.TILE_SIZE)
+	if not coverage.has(key):
+		before[key] = target_tiles[key].duplicate() if target_tiles.has(key) else null
+		coverage[key] = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RF)
+		if not target_tiles.has(key):
+			target_tiles[key] = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RGBA8)
+	var mask: Image = coverage[key]
+	if alpha <= mask.get_pixelv(local).r:
+		return
+	mask.set_pixelv(local, Color(alpha, 0, 0))
+	var base: Color = Color.TRANSPARENT if before[key] == null else before[key].get_pixelv(local)
+	var result: Color
+	if erase:
+		result = Color(base.r, base.g, base.b, base.a * (1.0 - alpha))
+		if result.a <= 0:
+			result = Color.TRANSPARENT
+	else:
+		result = base.blend(Color(color.r, color.g, color.b, alpha))
+	target_tiles[key].set_pixelv(local, result)
+	modified[key] = true
+
 
 func finish() -> void:
 	var changed_before: Dictionary = {}

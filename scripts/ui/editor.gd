@@ -10,6 +10,10 @@ const ColorHistory = preload("res://scripts/ui/color_history.gd")
 const PickerLoupe = preload("res://scripts/ui/picker_loupe.gd")
 const HelpGuide = preload("res://scripts/ui/help_guide.gd")
 const CanvasView = preload("res://scripts/ui/canvas_view.gd")
+const Shape = preload("res://scripts/drawing/shape.gd")
+const Grid = preload("res://scripts/model/drawing_grid.gd")
+const SHAPE_LABELS := ["Reta", "Retâng.", "Quadr.", "Losango", "Triâng.", "Círculo", "Elipse"]
+var context_info: Label
 var canvas: Control
 var document_info: Label
 var zoom_info: Label
@@ -36,6 +40,17 @@ var help_guide: Node
 var color_history: VBoxContainer
 var picker_loupe: VBoxContainer
 
+var shape_buttons: Array[Button] = []
+var fill_input: CheckBox
+var coord_info: Label
+var grid_visible_input: CheckBox
+var grid_magnet_input: CheckBox
+var grid_mode_input: OptionButton
+var cartesian_box: VBoxContainer
+var polar_box: VBoxContainer
+var grid_inputs: Dictionary = {}
+var syncing_grid := false
+
 func _ready() -> void:
 	Input.use_accumulated_input = false
 	get_tree().auto_accept_quit = false
@@ -53,7 +68,7 @@ func _ready() -> void:
 		margin.add_theme_constant_override("margin_" + side, 14)
 	add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 8)
 	margin.add_child(column)
 	var header := HBoxContainer.new()
 	column.add_child(header)
@@ -80,10 +95,12 @@ func _ready() -> void:
 	popup.id_pressed.connect(_file_menu)
 	menus.add_child(button("Novo documento", show_new_document))
 	menus.add_child(button("Ajustar · F", fit_canvas))
-	menus.add_child(button("100% · 1", reset_canvas))
+	menus.add_child(button("100% · 0", reset_canvas))
 	menus.add_child(button("Ajuda · F1", func(): help_guide.show_guide()))
 	zoom_info = label("—", 14)
 	menus.add_child(zoom_info)
+	coord_info = label("", 13)
+	menus.add_child(coord_info)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
@@ -106,6 +123,26 @@ func _ready() -> void:
 	eraser_button = button("Borracha · E", func(): select_tool(true))
 	eraser_button.toggle_mode = true
 	tools.add_child(eraser_button)
+	tools.add_child(label("FORMAS", 13))
+	var shapes := GridContainer.new()
+	shapes.columns = 2
+	tools.add_child(shapes)
+	for kind in range(Shape.NAMES.size()):
+		var shape_button := button("%s %s" % [SHAPE_LABELS[kind], Shape.KEY_LABELS[kind]], select_shape.bind(kind))
+		shape_button.toggle_mode = true
+		shape_button.tooltip_text = "%s (%s) · arraste na página\n1: proporção · 2: a partir do centro · 3: preencher · Esc: cancelar" % [Shape.NAMES[kind], Shape.KEY_LABELS[kind]]
+		shape_button.add_theme_font_size_override("font_size", 12)
+		shape_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		shape_button.clip_text = true
+		shapes.add_child(shape_button)
+		shape_buttons.append(shape_button)
+	fill_input = CheckBox.new()
+	fill_input.text = "Preencher · 3"
+	fill_input.toggled.connect(func(value: bool):
+		canvas.shape_filled = value
+		canvas.queue_redraw()
+		_update_context())
+	tools.add_child(fill_input)
 	tools.add_child(label("Cor", 13))
 	color_button = ColorPickerButton.new()
 	color_button.color = Color("293b69")
@@ -139,12 +176,13 @@ func _ready() -> void:
 	var navigation := VBoxContainer.new()
 	left_column.add_child(navigation)
 	navigation.add_child(label("NAVEGAÇÃO", 13))
-	navigation.add_child(label("Ctrl: esboço\nAlt: conta-gotas\nEsc: borracha\nShift: pintura · Tab: sombra\nRoda: zoom · Meio: pan\nEspaço: iniciar/parar\nF: ajustar · 1: 100%", 13))
+	navigation.add_child(label("Ctrl: esboço\nAlt: conta-gotas\nEsc: borracha\nShift: pintura · Tab: sombra\nRoda: zoom · Meio: pan\nEspaço: iniciar/parar\nF: ajustar · 0: 100%", 13))
 	canvas = CanvasView.new()
 	canvas.name = "CanvasView"
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(canvas)
+	canvas.cursor_moved.connect(_cursor_moved)
 	canvas.input_sample.connect(_pen_sample)
 	canvas.stroke_finished.connect(diagnostics.stroke_finished)
 	canvas.temporary_eraser_changed.connect(_update_tool_buttons)
@@ -174,6 +212,8 @@ func _ready() -> void:
 	panel.add_child(layer_panel)
 	canvas.sketch_override_changed.connect(layer_panel.set_sketch_override)
 	panel.add_child(HSeparator.new())
+	_build_grid_panel(panel)
+	panel.add_child(HSeparator.new())
 	panel.add_child(label("HISTÓRICO", 13))
 	undo_button = button("Desfazer · Ctrl+Z", undo)
 	redo_button = button("Refazer · Ctrl+Y", redo)
@@ -201,7 +241,12 @@ func _ready() -> void:
 		canvas.show_frame(identifier)
 		timeline.show_preview(identifier))
 	playback.changed.connect(_preview_changed)
-	column.add_child(label("Ctrl+S: salvar projeto  •  Arquivo: abrir / importar / exportar  •  Ctrl+N: novo", 13))
+	context_info = label("", 13)
+	context_info.name = "ToolContext"
+	context_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	context_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(context_info)
+	_update_context()
 	files = FileWorkflow.new()
 	add_child(files)
 	files.setup(self)
@@ -316,6 +361,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			undo()
 	elif event.ctrl_pressed and event.keycode == KEY_Y:
 		redo()
+	elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5] and not event.ctrl_pressed and not event.alt_pressed and not event.shift_pressed and not event.meta_pressed:
+		if not _context_option(int(event.keycode - KEY_1 + 1)):
+			return
+	elif event.keycode in Shape.KEYS and not event.ctrl_pressed and not event.alt_pressed and not event.shift_pressed:
+		select_shape(Shape.KEYS.find(event.keycode))
 	elif event.keycode == KEY_B and not event.ctrl_pressed and not event.alt_pressed:
 		select_tool(false)
 	elif event.keycode == KEY_E and not event.ctrl_pressed and not event.alt_pressed:
@@ -324,7 +374,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		show_new_document()
 	elif event.keycode == KEY_F and not event.ctrl_pressed and not event.alt_pressed:
 		fit_canvas()
-	elif event.keycode == KEY_1 and not event.ctrl_pressed and not event.alt_pressed:
+	elif event.keycode == KEY_0 and not event.ctrl_pressed and not event.alt_pressed:
 		reset_canvas()
 	else:
 		return
@@ -344,12 +394,109 @@ func choose_color(value: Color) -> void:
 func select_tool(erasing: bool) -> void:
 	canvas.finish_stroke()
 	canvas.eraser = erasing
+	canvas.shape_kind = -1
+	_update_tool_buttons()
+
+func select_shape(kind: int) -> void:
+	canvas.finish_stroke()
+	canvas.eraser = false
+	canvas.shape_kind = kind
 	_update_tool_buttons()
 
 func _update_tool_buttons(_temporary := false) -> void:
-	var erasing: bool = canvas.eraser or canvas.escape_held
-	brush_button.button_pressed = not erasing
-	eraser_button.button_pressed = erasing
+	brush_button.button_pressed = canvas.shape_kind < 0 and not (canvas.eraser or canvas.escape_held)
+	eraser_button.button_pressed = canvas.eraser or canvas.escape_held
+	for kind in range(shape_buttons.size()):
+		shape_buttons[kind].button_pressed = canvas.shape_kind == kind
+	canvas.queue_redraw()
+	_update_context()
+
+func _build_grid_panel(panel: VBoxContainer) -> void:
+	panel.add_child(label("GRADE", 13))
+	grid_visible_input = CheckBox.new()
+	grid_visible_input.text = "Mostrar grade"
+	grid_visible_input.toggled.connect(func(value: bool): set_grid({"visible": value}))
+	panel.add_child(grid_visible_input)
+	grid_magnet_input = CheckBox.new()
+	grid_magnet_input.text = "Ímã da grade"
+	grid_magnet_input.toggled.connect(func(value: bool): set_grid({"magnet": value}))
+	panel.add_child(grid_magnet_input)
+	grid_mode_input = OptionButton.new()
+	grid_mode_input.add_item("Cartesiana (x, y)")
+	grid_mode_input.add_item("Polar (r, θ)")
+	grid_mode_input.item_selected.connect(func(index: int): set_grid({"mode": Grid.MODE_NAMES[index]}))
+	panel.add_child(grid_mode_input)
+	cartesian_box = VBoxContainer.new()
+	panel.add_child(cartesian_box)
+	_grid_number(cartesian_box, "spacing_x", "Espaço X · px", Grid.MIN_STEP, Grid.MAX_STEP)
+	_grid_number(cartesian_box, "spacing_y", "Espaço Y · px", Grid.MIN_STEP, Grid.MAX_STEP)
+	polar_box = VBoxContainer.new()
+	panel.add_child(polar_box)
+	_grid_number(polar_box, "radius_step", "Passo do raio · px", Grid.MIN_STEP, Grid.MAX_STEP)
+	_grid_number(polar_box, "angle_step", "Passo do ângulo · °", Grid.MIN_ANGLE, Grid.MAX_ANGLE)
+	_grid_number(panel, "origin_x", "Origem X · px", 0, DrawingDocument.MAX_DIMENSION)
+	_grid_number(panel, "origin_y", "Origem Y · px", 0, DrawingDocument.MAX_DIMENSION)
+	_sync_grid()
+
+func _grid_number(parent: Container, field: String, title: String, low: float, high: float) -> void:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var caption := label(title, 13)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(caption)
+	var input := SpinBox.new()
+	input.min_value = low
+	input.max_value = high
+	input.step = 1
+	input.custom_minimum_size.x = 86
+	input.value_changed.connect(func(value: float): set_grid({field: value}))
+	row.add_child(input)
+	grid_inputs[field] = input
+
+func set_grid(values: Dictionary) -> void:
+	if syncing_grid:
+		return
+	if canvas.document == null:
+		_sync_grid()
+		return
+	canvas.cancel_shape()
+	var error: String = canvas.document.update_grid(values)
+	if not error.is_empty():
+		push_warning(error)
+	_sync_grid()
+	canvas.queue_redraw()
+	_update_context()
+
+func _sync_grid() -> void:
+	var document: Resource = canvas.document
+	var enabled := document != null
+	var grid = document.grid if enabled else Grid.new()
+	grid_visible_input.set_pressed_no_signal(grid.visible)
+	grid_magnet_input.set_pressed_no_signal(grid.magnet)
+	grid_mode_input.select(grid.mode)
+	var values: Dictionary = grid.to_dictionary()
+	# Changing a SpinBox range can clamp and emit value_changed.
+	syncing_grid = true
+	for field in grid_inputs:
+		var input: SpinBox = grid_inputs[field]
+		if field == "origin_x" or field == "origin_y":
+			input.max_value = document.dimensions[0 if field == "origin_x" else 1] if enabled else DrawingDocument.MAX_DIMENSION
+		input.set_value_no_signal(values[field])
+		input.editable = enabled
+	syncing_grid = false
+	for control in [grid_visible_input, grid_magnet_input, grid_mode_input]:
+		control.disabled = not enabled
+	cartesian_box.visible = grid.mode == Grid.Mode.CARTESIAN
+	polar_box.visible = grid.mode == Grid.Mode.POLAR
+	_update_context()
+	if enabled and canvas.hovering:
+		_cursor_moved(canvas.hover_point, true)
+
+func _cursor_moved(point: Vector2, inside: bool) -> void:
+	if canvas.document == null or not inside:
+		coord_info.text = ""
+		return
+	coord_info.text = canvas.document.grid.describe(canvas.snap_point(point) if canvas.shape_kind >= 0 else point)
 
 func undo() -> void:
 	if playback.playing:
@@ -403,6 +550,7 @@ func install_document(document: Resource, path: String) -> void:
 	layer_panel.bind(document)
 	timeline.bind(document)
 	playback.bind(document)
+	_sync_grid()
 	_update_history()
 	canvas.grab_focus()
 
@@ -455,6 +603,7 @@ func stop_preview() -> void:
 		playback.stop()
 
 func _preview_changed() -> void:
+	call_deferred("_update_context")
 	canvas.editing_enabled = not playback.playing
 	timeline.playing = playback.playing
 	timeline.refresh()
@@ -467,3 +616,56 @@ func _preview_changed() -> void:
 		timeline.show_preview(playback.displayed_frame_id)
 	else:
 		canvas.show_frame(-1)
+
+func _context_option(number: int) -> bool:
+	if not canvas._tools_available():
+		return false
+	if canvas.shape_kind < 0:
+		if number == 1:
+			set_grid({"visible": not canvas.document.grid.visible})
+		elif number == 2:
+			set_grid({"magnet": not canvas.document.grid.magnet})
+		else:
+			return false
+	else:
+		match number:
+			1: canvas.shape_proportional = not canvas.shape_proportional
+			2: canvas.shape_centered = not canvas.shape_centered
+			3:
+				if not Shape.closed(canvas.shape_kind):
+					return false
+				fill_input.button_pressed = not fill_input.button_pressed
+			4: set_grid({"visible": not canvas.document.grid.visible})
+			5: set_grid({"magnet": not canvas.document.grid.magnet})
+			_: return false
+	canvas.queue_redraw()
+	_update_context()
+	return true
+
+func _option_text(number: int, title: String, enabled: bool) -> String:
+	return "%d · %s [%s]" % [number, title, "ligado" if enabled else "desligado"]
+
+func _update_context() -> void:
+	if context_info == null:
+		return
+	if canvas.document == null:
+		context_info.text = "Crie ou abra um documento para ver as opções da ferramenta."
+		return
+	if not canvas.editing_enabled:
+		context_info.text = "Animação em reprodução · Espaço para parar"
+		return
+	var grid = canvas.document.grid
+	var options := PackedStringArray()
+	var title := "Borracha" if canvas.eraser else "Pincel"
+	if canvas.shape_kind >= 0:
+		title = Shape.NAMES[canvas.shape_kind]
+		options.append(_option_text(1, "Ângulo de 45°" if canvas.shape_kind == Shape.Kind.LINE else "Proporção", canvas.shape_proportional))
+		options.append(_option_text(2, "Do centro", canvas.shape_centered))
+		if Shape.closed(canvas.shape_kind):
+			options.append(_option_text(3, "Preencher", canvas.shape_filled))
+		options.append(_option_text(4, "Grade", grid.visible))
+		options.append(_option_text(5, "Ímã", grid.magnet))
+	else:
+		options.append(_option_text(1, "Grade", grid.visible))
+		options.append(_option_text(2, "Ímã das formas", grid.magnet))
+	context_info.text = title + "  |  " + "  ·  ".join(options) + ("  |  Números: alternar · Esc: cancelar arrasto" if canvas.shape_kind >= 0 else "  |  Números: alternar")

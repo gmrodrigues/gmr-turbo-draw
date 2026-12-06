@@ -37,7 +37,7 @@ Execute `./bin/draw.sh` (Godot 4.7.2 no PATH) ou `launch.sh` no pacote Linux. Ao
 
 A sombra leva o valor HSV da cor abaixo diretamente ao valor do tom escolhido, misturado pela opacidade. Não cria pixels nas áreas transparentes. A sombra modifica somente a pintura; os traços e esboços ficam preservados. Ctrl tem prioridade sobre Tab e Shift. As duas caixas de exibir esboços começam marcadas; a referência usa 25% de opacidade e pelo menos 90% enquanto Ctrl estiver pressionado.
 
-**Navegação e histórico:** roda para zoom, botão do meio para arrastar, **F** para ajustar, **1** para 100%, **Ctrl+Z** para desfazer e **Ctrl+Y** para refazer. **B/E** selecionam pincel/borracha.
+**Navegação e histórico:** roda para zoom, botão do meio para arrastar, **F** para ajustar, **0** para 100%, **Ctrl+Z** para desfazer e **Ctrl+Y** para refazer. **B/E** selecionam pincel/borracha.
 
 **Camadas e animação:** adicione e selecione camadas no painel direito. Na timeline, crie ou duplique quadros, ajuste duração e FPS e ative onion skin para ver quadros vizinhos. **Espaço** inicia e para a animação.
 
@@ -125,7 +125,7 @@ O quadriculado representa a transparência e o fundo escuro representa o espaço
 | Botão do meio + arrastar | Mover visualização |
 | Espaço | Iniciar/parar animação |
 | F ou botão Ajustar | Enquadrar a página; acompanha redimensionamento |
-| 1 ou botão 100% | Um pixel do documento por pixel da visualização |
+| 0 ou botão 100% | Um pixel do documento por pixel da visualização |
 | Arquivo → Sair | Encerrar a aplicação |
 
 Os atalhos de navegação não atuam durante o diálogo. Navegação não altera o documento. Pincel, borracha e cores estão descritos na seção M2; camadas e arquivos estão descritos na seção M3 e animação está disponível na timeline.
@@ -248,7 +248,7 @@ Logo abaixo de **Camada visível**:
 
 Enquanto Ctrl estiver pressionado, todos os esboços do quadro aparecem temporariamente, mesmo com os checkboxes desmarcados. Soltar Ctrl restaura as preferências; perder o foco da janela também remove esse estado temporário. Cada esboço fica acima de sua camada e abaixo da próxima na pilha, com visibilidade independente dos pixels finais. As opções **Exibir esboço da camada** e **Exibir todos os esboços** começam marcadas em novos documentos e camadas. Projetos salvos mantêm suas preferências.
 
-Pressionar/soltar Ctrl no meio de um gesto muda o destino a partir daquele ponto; cada trecho contínuo no mesmo canal gera um item de histórico. Esboços, preferências, exclusão e duplicação participam de desfazer/refazer. Duplicar um quadro copia os esboços independentemente; criar um quadro vazio não copia os pixels. O salvamento v5 preserva todos os canais e preferências. Ctrl temporário não é salvo. **PNG, sequência PNG e onion skin usam apenas o desenho final**; esboços aparecem na visualização conforme os controles.
+Pressionar/soltar Ctrl no meio de um gesto muda o destino a partir daquele ponto; cada trecho contínuo no mesmo canal gera um item de histórico. Esboços, preferências, exclusão e duplicação participam de desfazer/refazer. Duplicar um quadro copia os esboços independentemente; criar um quadro vazio não copia os pixels. O salvamento v6 preserva todos os canais e preferências. Ctrl temporário não é salvo. **PNG, sequência PNG e onion skin usam apenas o desenho final**; esboços aparecem na visualização conforme os controles.
 
 Validação automatizada e capturas em [esboços](docs/validation/SKETCHES.md).
 
@@ -278,3 +278,57 @@ Segure **Alt** e clique ou arraste sobre a arte para amostrar a composição fin
 A paleta **Última + dominantes** começa pela última cor escolhida (borda clara), seguida de até sete cores representativas obtidas por k-means RGB ponderado pela cobertura e alfa dos pixels finais. Clique numa amostra para usar essa cor. A paleta se recalcula após desenho, undo/redo, alterações de camadas e troca de quadro; não é uma fila de cores repetidas. A extração é determinística e limitada a uma amostra de blocos/pixels para manter a interface responsiva. A última cor fica salva no `.tdraw`; os clusters são reconstruídos ao abrir. Escolher cor não cria operações no histórico de desenho.
 
 **Esc** agora é a borracha temporária. Em diálogos, Esc mantém a função de cancelar. A borracha, inclusive ponta invertida, e o sombreamento usam a mesma resposta gradual de pressão da pintura.
+
+## Formas e grade (M6)
+
+Contribuição de Marcelo Henrique Gonçalves (@billmask), integrada pela PR #1. Tarefas DRAW-35 e DRAW-36 no Backlog; o teste físico das formas com a Wacom continua pendente.
+
+### Formas geométricas
+
+Escolha uma forma na paleta **FORMAS**, no painel de ferramentas, ou pelo atalho. Encoste a caneta (ou pressione o botão esquerdo) na página, arraste e solte. Durante o arrasto aparece uma prévia; os pixels só mudam ao soltar.
+
+| Forma | Atalho | Arrasto define | Com opção 1 |
+| --- | --- | --- | --- |
+| Reta | L | início e fim | ângulo em múltiplos de 45° |
+| Retângulo | R | caixa entre os cantos | quadrado |
+| Quadrado | Q | lado pelo maior eixo | — (sempre regular) |
+| Losango | D | caixa; vértices nos pontos médios | diagonais iguais |
+| Triângulo | T | caixa; vértice superior central | equilátero |
+| Círculo | C | diâmetro pelo maior eixo | — (sempre regular) |
+| Elipse | O | caixa | círculo |
+
+- **2** alterna o uso do ponto inicial como centro da forma (na reta, como ponto médio). As formas não usam mais Shift ou Alt como modificadores.
+- **Preencher · 3** alterna entre contorno e forma preenchida. A reta é sempre contorno.
+- A forma usa a cor, o tamanho e a opacidade atuais, afeta somente a camada ativa e é recortada à página. A pressão não altera formas.
+- Ponta invertida ou botão lateral mapeado para direito transformam a forma em borracha.
+- **Esc** ou perda de foco cancela a prévia. Clique sem arrasto não cria forma. Cada forma é uma operação de Desfazer.
+- **B** ou **E** voltam ao pincel ou à borracha.
+
+### Grade cartesiana ou polar
+
+O painel **GRADE**, na barra lateral, controla:
+
+- **4** alterna a grade e **5** alterna o ímã nas formas. No pincel e na borracha, **1** alterna a grade e **2** alterna o ímã das formas.
+- **Cartesiana (x, y)**: espaçamento X e Y em pixels do documento.
+- **Polar (r, θ)**: passo do raio em pixels e passo do ângulo em graus. A grade mostra círculos concêntricos e raios a partir da origem.
+- **Origem X/Y**: posição da origem, em pixels a partir do canto superior esquerdo da página. Novos documentos começam com a origem no centro.
+
+As coordenadas do cursor aparecem ao lado do zoom: `x · y` na cartesiana ou `r · θ` na polar. Elas são relativas à origem, com **Y para cima** e ângulo anti-horário a partir do eixo X, como num gráfico de matemática. Com o ímã ligado, o início e o fim de cada forma encaixam no ponto mais próximo da grade: interseção cartesiana, ou raio e ângulo arredondados na polar. Um marcador laranja mostra o ponto de encaixe. O pincel livre não é afetado.
+
+A grade e o marcador são apenas visualização: não entram nos pixels, no PNG nem na sequência exportada. As configurações são salvas no projeto `.tdraw` e marcam o documento como alterado, mas não ocupam o histórico de Desfazer. Espaçamentos e passo do raio vão de 2 a 1024 px, e o passo do ângulo de 1° a 90°. Quando o zoom deixa as linhas muito próximas, a tela mostra uma a cada duas, quatro etc. Consulte [a validação M6](docs/validation/M6.md).
+
+### Opções numéricas e barra de contexto
+
+A barra inferior mostra as opções da ferramenta selecionada e seu estado ligado/desligado. Pressione e solte o número para alternar; não é necessário manter a tecla pressionada. As opções continuam ativas até serem alternadas novamente. É possível mudar proporção, centro e preenchimento durante a prévia do arrasto, antes de soltar a caneta.
+
+| Ferramenta | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| Formas fechadas | Proporção | Desenhar pelo centro | Preencher | Mostrar grade | Ímã |
+| Reta | Ângulo de 45° | Desenhar pelo centro | — | Mostrar grade | Ímã |
+| Pincel e borracha | Mostrar grade | Ímã das formas | — | — | — |
+
+O zoom de 100% passa para **0**. Shift e Alt deixam de alterar a geometria das formas; G e P deixam de acionar essas opções. Esc continua cancelando uma forma em andamento. Os números digitados em campos e diálogos não alteram a ferramenta. Os atalhos de arquivos e histórico, como Ctrl+S e Ctrl+Z, permanecem disponíveis.
+
+As formas também respeitam as subcamadas: Ctrl direciona ao esboço, Shift à pintura e Tab à sombra; Alt continua como conta-gotas. Esses modos não alteram proporção nem centro. Esc antes de começar permite apagar com uma forma; durante uma prévia, Esc cancela o arrasto.
+
+[Contribuidores](CONTRIBUTORS.md).

@@ -1,6 +1,6 @@
 ---
 id: m-4
-title: "M5 - Distribuição e usabilidade"
+title: "M5 - Distribuição e desempenho"
 ---
 
 ## Description

@@ -52,7 +52,9 @@ Comece em Novo documento, escolha largura e altura e desenhe com a caneta ou o m
 
 [b]Alt · Conta-gotas:[/b] segure Alt e clique ou arraste sobre a arte para escolher sua cor. A lupa 4× aparece no painel superior direito. A paleta guarda a última cor e cores dominantes do quadro por k-means.
 
-[b]Navegar:[/b] roda aproxima/afasta; botão do meio arrasta; F ajusta à janela; 1 mostra 100%.
+[b]Formas:[/b] selecione uma forma e arraste. A barra inferior mostra suas opções: 1 proporção/ângulo, 2 centro, 3 preencher, 4 grade, 5 ímã. Pressione o número para alternar; Shift e Alt mantêm suas funções acima.
+
+[b]Navegar:[/b] roda aproxima/afasta; botão do meio arrasta; F ajusta à janela; 0 mostra 100%.
 [b]Animar:[/b] crie ou duplique quadros na timeline, ajuste duração/FPS, use onion skin e Espaço para reproduzir/parar.
 [b]Salvar:[/b] Ctrl+S guarda o projeto editável .tdraw. Arquivo permite abrir, importar PNG e exportar PNG ou sequência. Ctrl+Z desfaz; Ctrl+Y refaz.
 

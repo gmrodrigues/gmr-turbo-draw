@@ -70,3 +70,9 @@ A suíte de testes usa uma Window embutida em tamanho fixo, com a cena de produ�
 Cada `DrawingLayer` mantém `sketch_tiles` e `sketch_visible`, além dos blocos finais; o documento mantém `show_all_sketches`. `Stroke` seleciona o dicionário do canal no início do trecho e registra canal, quadro e camada no histórico. A cópia de um quadro duplica as imagens dos dois canais e seu custo entra no orçamento do histórico.
 
 `CanvasView` acompanha Ctrl na entrada, encerra/reinicia o trecho ao trocar de canal e invalida a composição quando o override muda. Perder o foco encerra o gesto e remove o override. A composição visual inclui os esboços que passam pela regra individual/global/Ctrl; `composite_image`, exportação e onion skin continuam usando a composição final. O leitor v3 compartilha a validação dos blocos entre canais e mantém compatibilidade v1/v2. Checkboxes no `LayerPanel` usam operações do documento, sem transformar o override Ctrl em alteração persistente.
+
+## Formas, grade e opções numéricas
+
+`drawing/shape.gd` gera a geometria; o contorno reutiliza `Stroke` e o preenchimento usa varredura com antialiasing. Ambos usam a subcamada de destino e o histórico existentes. `drawing_grid.gd` mantém configuração e encaixe; grade e prévia são desenhadas só no CanvasView, sem entrar na exportação.
+
+A barra de contexto do editor apresenta opções numéricas da ferramenta e seus estados. Shift/Alt continuam destinados aos modos globais, sem alterar a geometria. A persistência v6 combina grade, esboços e subcamadas, preservando leitura dos projetos anteriores.

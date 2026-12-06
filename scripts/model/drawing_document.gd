@@ -13,7 +13,15 @@ const MAX_DIMENSION := 8192
 const MAX_LAYERS := 128
 const HISTORY_LIMIT := 50
 const HISTORY_BYTES := 64 * 1024 * 1024
-var dimensions := Vector2i(1920, 1080)
+const Grid = preload("res://scripts/model/drawing_grid.gd")
+var grid := Grid.new()
+# Settings outside the undo history (grid) that still need saving.
+var settings_modified := false
+var dimensions := Vector2i(1920, 1080):
+	set(value):
+		dimensions = value
+		if grid != null:
+			grid.origin = (Vector2(value) / 2.0).floor()
 # Ordered from bottom to top. Layer IDs remain stable across undo and redo.
 var frames: Array[Resource] = []
 var active_frame_id := 1
@@ -46,6 +54,7 @@ var saved_state_id := 0
 var next_state_id := 1
 
 func _init() -> void:
+	grid.origin = (Vector2(dimensions) / 2.0).floor()
 	var frame := Frame.new()
 	frame.layers.append(Layer.new())
 	frames.append(frame)
@@ -93,11 +102,24 @@ func select_layer(identifier: int) -> void:
 		layers_changed.emit()
 
 func is_modified() -> bool:
-	return state_id != saved_state_id
+	return state_id != saved_state_id or settings_modified
 
 func mark_saved() -> void:
 	saved_state_id = state_id
+	settings_modified = false
 	history_changed.emit()
+
+# Grid changes are saved with the project but are not undoable edits.
+func update_grid(values: Dictionary) -> String:
+	var merged := grid.to_dictionary()
+	merged.merge(values, true)
+	if merged == grid.to_dictionary():
+		return ""
+	var error: String = grid.apply(merged, dimensions)
+	if error.is_empty():
+		settings_modified = true
+		history_changed.emit()
+	return error
 
 func contains_pixel(point: Vector2i) -> bool:
 	return point.x >= 0 and point.y >= 0 and point.x < dimensions.x and point.y < dimensions.y
