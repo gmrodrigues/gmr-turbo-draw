@@ -115,35 +115,54 @@ func get_pixel(point: Vector2i, frame_id := -1) -> Color:
 		return Color.TRANSPARENT
 	var key := Vector2i(point.x / TILE_SIZE, point.y / TILE_SIZE)
 	var local := Vector2i(point.x % TILE_SIZE, point.y % TILE_SIZE)
-	var result := Color.TRANSPARENT
-	for layer in _frame_layers(frame_id):
-		if not layer.visible or layer.opacity <= 0:
+	return _composite_pixel(_tile_sources(key, frame_id, false, false), local)
+
+# Keep premultiplied painting and protected ink contributions separately.
+# Every upper source occludes both; shadows modify only surviving painting.
+func _composite_pixel(sources: Array, local: Vector2i) -> Color:
+	var paint := Vector4.ZERO
+	var ink := Vector4.ZERO
+	for source in sources:
+		var color: Color = source.image.get_pixelv(local)
+		color.a *= source.opacity
+		if color.a <= 0:
 			continue
-		for plane in [layer.paint_tiles, layer.tiles]:
-			if plane.has(key):
-				var color: Color = plane[key].get_pixelv(local)
-				color.a *= layer.opacity
-				result = result.blend(color)
-		if layer.shadow_tiles.has(key):
-			result = _shade_color(result, layer.shadow_tiles[key].get_pixelv(local), layer.opacity)
-	return result
+		if source.kind == "shadow":
+			if paint.w > 0:
+				var base := Color(paint.x / paint.w, paint.y / paint.w, paint.z / paint.w, paint.w)
+				var shaded := _shade_color(base, color, 1.0)
+				paint = Vector4(shaded.r, shaded.g, shaded.b, 1.0) * paint.w
+			continue
+		if source.tint != null:
+			color = Color(source.tint.r, source.tint.g, source.tint.b, color.a)
+		paint *= 1.0 - color.a
+		ink *= 1.0 - color.a
+		var contribution := Vector4(color.r, color.g, color.b, 1.0) * color.a
+		if source.kind == "paint":
+			paint += contribution
+		else:
+			ink += contribution
+	var total := paint + ink
+	if total.w <= 0:
+		return Color.TRANSPARENT
+	return Color(total.x / total.w, total.y / total.w, total.z / total.w, total.w)
+
+func _tile_sources(key: Vector2i, frame_id: int, include_sketches: bool, force_sketches: bool) -> Array:
+	var sources: Array = []
+	for layer in _frame_layers(frame_id):
+		if layer.visible and layer.opacity > 0:
+			for kind in ["paint", "line", "shadow"]:
+				var plane: Dictionary = layer.plane_tiles(kind)
+				if plane.has(key):
+					sources.append({"kind": kind, "image": plane[key], "opacity": layer.opacity, "tint": null})
+		if include_sketches and sketch_is_visible(layer, force_sketches) and layer.sketch_tiles.has(key):
+			sources.append({"kind": "sketch", "image": layer.sketch_tiles[key], "opacity": maxf(0.9, layer.sketch_opacity) if force_sketches else layer.sketch_opacity, "tint": sketch_color_for_layer(layer, frame_id)})
+	return sources
 
 func _shade_color(base: Color, tone: Color, opacity: float) -> Color:
 	if base.a <= 0 or tone.a <= 0:
 		return base
 	return Color.from_hsv(base.h, base.s, lerpf(base.v, tone.v, tone.a * opacity), base.a)
-
-# Change HSV value only; retain hue, saturation and alpha of the artwork below.
-func _shade_tile(result: Image, mask: Image, opacity: float) -> Image:
-	if result == null:
-		return result
-	for y in range(TILE_SIZE):
-		for x in range(TILE_SIZE):
-			var base := result.get_pixel(x, y)
-			var tone := mask.get_pixel(x, y)
-			if base.a > 0 and tone.a > 0:
-				result.set_pixel(x, y, _shade_color(base, tone, opacity))
-	return result
 
 func sketch_is_visible(layer: Resource, force := false) -> bool:
 	return force or show_all_sketches or layer.sketch_visible
@@ -180,18 +199,22 @@ func sketch_color_for_layer(layer: Resource, frame_id := -1) -> Color:
 	return current_sketch_color if frame != null and layer.id == frame.active_layer_id else other_sketch_color
 
 func composite_tile(key: Vector2i, frame_id := -1, include_sketches := false, force_sketches := false) -> Image:
+	var sources := _tile_sources(key, frame_id, include_sketches, force_sketches)
+	if sources.is_empty():
+		return null
+	# Retain the native image blending path when no shadow needs separation.
+	var has_shadow := false
+	for source in sources:
+		has_shadow = has_shadow or source.kind == "shadow"
 	var result: Image
-	for layer in _frame_layers(frame_id):
-		if layer.visible and layer.opacity > 0:
-			for plane in [layer.paint_tiles, layer.tiles]:
-				if plane.has(key):
-					result = _blend_tile(result, plane[key], layer.opacity)
-			if layer.shadow_tiles.has(key):
-				result = _shade_tile(result, layer.shadow_tiles[key], layer.opacity)
-		# A sketch sits above its own layer and below the next layer.
-		# Its visibility is independent from the finished pixels below it.
-		if include_sketches and sketch_is_visible(layer, force_sketches) and layer.sketch_tiles.has(key):
-			result = _blend_tile(result, layer.sketch_tiles[key], maxf(0.9, layer.sketch_opacity) if force_sketches else layer.sketch_opacity, sketch_color_for_layer(layer, frame_id))
+	if not has_shadow:
+		for source in sources:
+			result = _blend_tile(result, source.image, source.opacity, source.tint)
+		return result
+	result = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
+	for y in range(TILE_SIZE):
+		for x in range(TILE_SIZE):
+			result.set_pixel(x, y, _composite_pixel(sources, Vector2i(x, y)))
 	return result
 
 func composite_image(frame_id := -1) -> Image:

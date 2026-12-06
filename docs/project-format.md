@@ -123,3 +123,7 @@ O campo opcional de raiz `last_chosen_color` guarda a última cor do pincel em o
 O formato gravado passa a v5 para identificar a nova semântica da sombra. Não há média com o tom abaixo: `V_final = lerp(V_base, V_tom, alfa_máscara × opacidade_camada)`. Em cobertura total, o valor final é exatamente o do tom escolhido; reaplicar esse tom não escurece novamente. Matiz, saturação e alfa vêm da arte abaixo.
 
 Leitura de v1–v4 continua disponível. Máscaras antigas conservam seus tons armazenados, agora interpretados como valores alvo diretos; portanto a aparência das sombras antigas pode mudar, conforme a nova regra solicitada. Leitores anteriores rejeitam v5 para evitar uma abertura silenciosa usando a fórmula antiga.
+
+## Preservação dos traços na composição
+
+A sombra altera somente a contribuição da pintura acumulada, preservando os traços de todas as camadas e os esboços. A composição mantém contribuições RGB pré-multiplicadas separadas para pintura e traços; fontes superiores continuam ocluindo ambas na ordem normal das camadas. Bordas semitransparentes dos traços mantêm sua contribuição original. A estrutura do arquivo permanece v5; máscaras existentes passam a obedecer essa regra ao abrir.

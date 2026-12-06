@@ -6,7 +6,7 @@ const STEPS := [
 	["1 de 4 · Esboço", "Segure Ctrl e desenhe uma forma na folha de treino. Solte Ctrl ao terminar.\n\nO esboço é uma referência separada. Ele aparece em azul na camada atual e não entra na exportação.", "sketch", Color("293b69")],
 	["2 de 4 · Traço", "Sem Ctrl, Shift ou Tab, desenhe o contorno por cima do esboço.\n\nO traço é o destino padrão. Esc funciona como borracha temporária: solte para voltar ao pincel.", "line", Color("293b69")],
 	["3 de 4 · Pintura", "Segure Shift e pinte dentro do contorno. A pintura fica por baixo do traço, mesmo quando feita depois.\n\nToque leve faz ponta fina; mais pressão amplia a área. Com mouse, reduza o tamanho para ter precisão.", "paint", Color("f5ad55")],
-	["4 de 4 · Sombra e brilho", "Segure Tab e passe sobre parte da pintura. O tom escuro selecionado reduz o valor da cor abaixo.\n\nA sombra preserva matiz e transparência. Um tom mais claro acrescenta brilho. Esc+Tab apaga só a máscara de sombra.", "shadow", Color("222222")]
+	["4 de 4 · Sombra e brilho", "Segure Tab e passe sobre parte da pintura. O tom escuro selecionado reduz o valor da cor abaixo.\n\nA sombra afeta somente a pintura, preservando traços, matiz e transparência. Um tom mais claro acrescenta brilho. Esc+Tab apaga só a máscara de sombra.", "shadow", Color("222222")]
 ]
 var editor: Control
 var guide: AcceptDialog
@@ -46,7 +46,7 @@ Comece em Novo documento, escolha largura e altura e desenhe com a caneta ou o m
 • [b]Ctrl · Esboço:[/b] referência separada acima da camada; azul na atual, laranja nas demais. As duas opções de exibição começam marcadas. Não aparece no PNG final.
 • [b]Sem modificador · Traço:[/b] desenho principal e contornos.
 • [b]Shift · Pintura:[/b] sempre abaixo dos traços. Pressão leve permite traços finos; pressão alta cobre áreas maiores.
-• [b]Tab · Sombra:[/b] máscara que modifica o valor da arte abaixo diretamente para o valor do tom escolhido. Tom escuro sombreia; claro ilumina, preservando matiz e transparência.
+• [b]Tab · Sombra:[/b] máscara que modifica o valor da pintura abaixo diretamente para o valor do tom escolhido. Tom escuro sombreia; claro ilumina, preservando matiz e transparência.
 
 [b]Esc · Borracha temporária:[/b] apaga a subcamada em uso. Combine Ctrl+Esc, Shift+Esc ou Tab+Esc. Soltar os modificadores retorna ao traço; Ctrl tem prioridade sobre Tab e Shift.
 

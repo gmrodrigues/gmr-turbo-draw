@@ -31,11 +31,11 @@ Execute `./bin/draw.sh` (Godot 4.7.2 no PATH) ou `launch.sh` no pacote Linux. Ao
 | Esboço | Segure **Ctrl** | Referência separada, azul na camada atual e laranja nas demais; não sai no PNG |
 | Traço | Desenhe sem modificadores | Contornos e desenho principal |
 | Pintura | Segure **Shift** | Cor sempre por baixo dos traços; toque leve fino, pressão alta ampla |
-| Sombra / brilho | Segure **Tab** | Máscara acima da arte: tom mais escuro sombreia, mais claro ilumina; preserva matiz e transparência |
+| Sombra / brilho | Segure **Tab** | Máscara sobre a pintura: tom mais escuro sombreia, mais claro ilumina; preserva matiz e transparência |
 | Conta-gotas | Segure **Alt** e clique/arraste sobre a arte | Escolhe a cor composta; lupa 4× fora do canvas no canto superior direito |
 | Borracha temporária | Segure **Esc**, combinado com o modo desejado | Apaga apenas a subcamada em uso; soltar restaura a ferramenta selecionada |
 
-A sombra leva o valor HSV da cor abaixo diretamente ao valor do tom escolhido, misturado pela opacidade. Não cria pixels nas áreas transparentes. A ordem em cada camada é **pintura → traço → sombra → esboço**. Ctrl tem prioridade sobre Tab e Shift. As duas caixas de exibir esboços começam marcadas; a referência usa 25% de opacidade e pelo menos 90% enquanto Ctrl estiver pressionado.
+A sombra leva o valor HSV da cor abaixo diretamente ao valor do tom escolhido, misturado pela opacidade. Não cria pixels nas áreas transparentes. A sombra modifica somente a pintura; os traços e esboços ficam preservados. Ctrl tem prioridade sobre Tab e Shift. As duas caixas de exibir esboços começam marcadas; a referência usa 25% de opacidade e pelo menos 90% enquanto Ctrl estiver pressionado.
 
 **Navegação e histórico:** roda para zoom, botão do meio para arrastar, **F** para ajustar, **1** para 100%, **Ctrl+Z** para desfazer e **Ctrl+Y** para refazer. **B/E** selecionam pincel/borracha.
 
@@ -267,7 +267,7 @@ Validação das cores e atalhos em [controles do editor](docs/validation/EDITOR_
 
 Cada camada de cada quadro contém traço, pintura, sombra e esboço independentes. Sem modificador, o pincel desenha no **traço**. Segure **Shift** para pintar por baixo: o diâmetro da pintura é `4 × tamanho × pressão²`, enquanto o traço no modo de pressão por tamanho usa `tamanho × pressão`. Pintura, borracha e sombra usam a mesma curva de tamanho, além da opacidade escolhida: `4 × tamanho × pressão²`, com mínimo de 1px. Com tamanho 20, 25% de pressão dá 5px, 50% dá 20px e 100% dá 80px.
 
-Segure **Tab** para desenhar a máscara de sombra com a cor atual. Ela preserva matiz, saturação e alfa da arte abaixo e ajusta seu valor HSV para o valor do tom escolhido, sem média; a opacidade mistura esse resultado proporcionalmente. Um tom mais claro ilumina, um mais escuro sombreia. Não cria tinta em áreas transparentes. A sombra afeta pintura/traço da própria camada e toda a arte das camadas inferiores; camadas superiores ficam acima desse efeito.
+Segure **Tab** para desenhar a máscara de sombra com a cor atual. Ela preserva matiz, saturação e alfa da arte abaixo e ajusta seu valor HSV para o valor do tom escolhido, sem média; a opacidade mistura esse resultado proporcionalmente. Um tom mais claro ilumina, um mais escuro sombreia. Não cria tinta em áreas transparentes. A sombra afeta somente a pintura da própria camada e das camadas inferiores. Traços, inclusive suas bordas semitransparentes, e esboços não recebem sombra. A pintura de camadas superiores ainda pode cobrir os traços inferiores.
 
 **Esc+Shift** apaga pintura; **Esc+Tab** apaga a máscara de sombra e revela a arte original. Ctrl tem prioridade (esboço), depois Tab (sombra), depois Shift (pintura). Soltar o modificador volta ao traço; mudanças durante um gesto separam o histórico por trecho. Duplicação, undo/redo, salvamento e exportação incluem as novas subcamadas. Arquivos v1–v3 abrem com a arte existente no traço.
 
