@@ -82,3 +82,7 @@ A barra de contexto do editor apresenta opções numéricas da ferramenta e seus
 `drawing/region.gd` calcula regiões de quatro vizinhos por varredura, em lotes, e prepara novos blocos antes do commit ao histórico. O CanvasView valida documento, quadro, camada, estado e revisão da seleção entre lotes, evitando aplicação parcial após cancelamento ou troca de contexto.
 
 Cada DrawingFrame mantém uma máscara temporária Selection, em blocos L8. Stroke consulta essa máscara no ponto único de escrita, incluindo formas; o balde também a usa para limitar a região e sua cobertura. A composição/exportação não consulta a seleção. O CanvasView desenha a sobreposição separadamente e prepara texturas apenas dos blocos visíveis.
+
+## Prévia localizada da sombra
+
+Stroke mantém os limites de cada lote de amostras. Durante um gesto na subcamada shadow, CanvasView acumula retângulos de dano locais aos blocos, calculados a partir do quadrado do trecho alterado. Imagens compostas em cache permitem recompor somente esse recorte com DrawingDocument.update_composite_tile. Blocos fora da visualização ficam pendentes. Finalização e invalidações de contexto prevalecem sobre danos parciais e recompõem os blocos por inteiro. Evidências em docs/validation/SHADOW_PREVIEW.md.

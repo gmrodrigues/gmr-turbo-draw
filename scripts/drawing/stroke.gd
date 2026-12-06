@@ -21,6 +21,8 @@ var pressure_mode := 0 # 0 off, 1 size, 2 opacity
 var before: Dictionary = {}
 var coverage: Dictionary = {}
 var modified: Dictionary = {}
+var modified_bounds := Rect2i()
+var finishing := false
 
 func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: float, brush_opacity: float, erasing: bool, mode: int, sketch_target := false, plane_target := "line") -> void:
 	document = target
@@ -47,6 +49,7 @@ func add_point(point: Vector2, pressure: float, first := false) -> void:
 	if not sketch and not layer.visible:
 		return
 	modified.clear()
+	modified_bounds = Rect2i()
 	var effective := clampf(pressure, 0.01, 1.0)
 	if first:
 		previous_pressure = effective
@@ -100,6 +103,9 @@ func _stamp(center: Vector2, pressure: float) -> void:
 		return
 	var minimum := Vector2i((center - Vector2.ONE * (radius + 1)).floor()).max(Vector2i.ZERO)
 	var maximum := Vector2i((center + Vector2.ONE * (radius + 1)).ceil()).min(document.dimensions - Vector2i.ONE)
+	var bounds := Rect2i(minimum, maximum - minimum + Vector2i.ONE)
+	if bounds.has_area():
+		modified_bounds = modified_bounds.merge(bounds) if modified_bounds.has_area() else bounds
 	for y in range(minimum.y, maximum.y + 1):
 		for x in range(minimum.x, maximum.x + 1):
 			var alpha := clampf(radius + 0.5 - (Vector2(x, y) + Vector2.ONE * 0.5).distance_to(center), 0, 1) * strength
@@ -182,6 +188,7 @@ func _paint_pixel(x: int, y: int, alpha: float) -> void:
 
 
 func finish() -> void:
+	finishing = true
 	var changed_before: Dictionary = {}
 	var after: Dictionary = {}
 	for key in before:

@@ -65,6 +65,7 @@ var stroke_has_samples := false
 var stroke_pressure_seen := false
 var textures: Dictionary = {}
 var dirty_tiles: Dictionary = {}
+var composite_images: Dictionary = {}
 const MIN_ZOOM := 0.05
 const MAX_ZOOM := 16.0
 var document: Resource
@@ -91,6 +92,7 @@ func set_document(value: Resource) -> void:
 	document = value
 	_bind_selection()
 	textures.clear()
+	composite_images.clear()
 	onion_textures.clear()
 	dirty_tiles.clear()
 	if document != null:
@@ -152,6 +154,7 @@ func _layers_changed() -> void:
 	if document == null:
 		return
 	textures.clear()
+	composite_images.clear()
 	onion_textures.clear()
 	dirty_tiles.clear()
 	_pixels_changed(document.composite_keys(preview_frame_id, true, ctrl_held))
@@ -165,8 +168,21 @@ func show_frame(identifier: int) -> void:
 	_layers_changed()
 
 func _pixels_changed(keys: Array) -> void:
+	var partial: bool = stroke != null and stroke.plane == "shadow" and not stroke.finishing and stroke.modified_bounds.has_area()
+	var square := Rect2i()
+	if partial:
+		var bounds: Rect2i = stroke.modified_bounds
+		var side := maxi(bounds.size.x, bounds.size.y)
+		square = Rect2i(bounds.position - (Vector2i(side, side) - bounds.size) / 2, Vector2i(side, side))
 	for key in keys:
-		dirty_tiles[key] = true
+		if not partial or (dirty_tiles.has(key) and dirty_tiles[key] is bool):
+			dirty_tiles[key] = true
+		else:
+			var tile := Rect2i(key * Document.TILE_SIZE, Vector2i.ONE * Document.TILE_SIZE)
+			var region := square.intersection(tile)
+			if region.has_area():
+				region.position -= tile.position
+				dirty_tiles[key] = dirty_tiles[key].merge(region) if dirty_tiles.has(key) else region
 	queue_redraw()
 
 func _set_ctrl(value: bool) -> void:
@@ -535,15 +551,7 @@ func _draw() -> void:
 			draw_rect(square, color)
 	if onion_enabled and editing_enabled:
 		_draw_onion(visible)
-	for key in dirty_tiles:
-		var composite: Image = document.composite_tile(key, preview_frame_id, true, ctrl_held)
-		if composite == null:
-			textures.erase(key)
-		elif textures.has(key):
-			textures[key].update(composite)
-		else:
-			textures[key] = ImageTexture.create_from_image(composite)
-	dirty_tiles.clear()
+	_update_composites(visible)
 	for key in textures:
 		var tile_rect := Rect2(offset + Vector2(key * Document.TILE_SIZE) * zoom, Vector2.ONE * Document.TILE_SIZE * zoom)
 		if tile_rect.intersects(visible):
@@ -854,3 +862,25 @@ func _draw_selection(visible: Rect2) -> void:
 		draw_arc(start, 7, 0, TAU, 24, Color("ffb35c"), 2, true)
 		draw_line(start - Vector2(4, 0), start + Vector2(4, 0), Color.WHITE)
 		draw_line(start - Vector2(0, 4), start + Vector2(0, 4), Color.WHITE)
+
+func _update_composites(visible: Rect2) -> void:
+	for key in dirty_tiles.keys():
+		var tile_rect := Rect2(offset + Vector2(key * Document.TILE_SIZE) * zoom, Vector2.ONE * Document.TILE_SIZE * zoom)
+		if not tile_rect.intersects(visible):
+			continue
+		var damage: Variant = dirty_tiles[key]
+		if damage is Rect2i and composite_images.has(key):
+			document.update_composite_tile(composite_images[key], key, damage, preview_frame_id, true, ctrl_held)
+			textures[key].update(composite_images[key])
+		else:
+			var composite: Image = document.composite_tile(key, preview_frame_id, true, ctrl_held)
+			if composite == null:
+				textures.erase(key)
+				composite_images.erase(key)
+			else:
+				composite_images[key] = composite
+				if textures.has(key):
+					textures[key].update(composite)
+				else:
+					textures[key] = ImageTexture.create_from_image(composite)
+		dirty_tiles.erase(key)

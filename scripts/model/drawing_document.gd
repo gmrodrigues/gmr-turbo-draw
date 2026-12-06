@@ -234,10 +234,19 @@ func composite_tile(key: Vector2i, frame_id := -1, include_sketches := false, fo
 			result = _blend_tile(result, source.image, source.opacity, source.tint)
 		return result
 	result = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
-	for y in range(TILE_SIZE):
-		for x in range(TILE_SIZE):
-			result.set_pixel(x, y, _composite_pixel(sources, Vector2i(x, y)))
+	_compose_rect(result, sources, Rect2i(0, 0, TILE_SIZE, TILE_SIZE))
 	return result
+
+# Update a cached tile in place. Pixels outside this rectangle stay untouched.
+func update_composite_tile(result: Image, key: Vector2i, region: Rect2i, frame_id := -1, include_sketches := false, force_sketches := false) -> void:
+	var bounds := region.intersection(Rect2i(0, 0, TILE_SIZE, TILE_SIZE))
+	if bounds.has_area():
+		_compose_rect(result, _tile_sources(key, frame_id, include_sketches, force_sketches), bounds)
+
+func _compose_rect(result: Image, sources: Array, bounds: Rect2i) -> void:
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			result.set_pixel(x, y, _composite_pixel(sources, Vector2i(x, y)))
 
 func composite_image(frame_id := -1) -> Image:
 	var image := Image.create(dimensions.x, dimensions.y, false, Image.FORMAT_RGBA8)

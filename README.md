@@ -269,6 +269,8 @@ Cada camada de cada quadro contém traço, pintura, sombra e esboço independent
 
 Segure **Tab** para desenhar a máscara de sombra com a cor atual. Ela preserva matiz, saturação e alfa da arte abaixo e ajusta seu valor HSV para o valor do tom escolhido, sem média; a opacidade mistura esse resultado proporcionalmente. Um tom mais claro ilumina, um mais escuro sombreia. Não cria tinta em áreas transparentes. A sombra afeta somente a pintura da própria camada e das camadas inferiores. Traços, inclusive suas bordas semitransparentes, e esboços não recebem sombra. A pintura de camadas superiores ainda pode cobrir os traços inferiores.
 
+Durante o sombreamento à mão livre, a aplicação atualiza apenas o quadrado afetado pelo movimento e mantém o restante estático. Ao soltar a caneta, sincroniza os blocos tocados.
+
 **Esc+Shift** apaga pintura; **Esc+Tab** apaga a máscara de sombra e revela a arte original. Ctrl tem prioridade (esboço), depois Tab (sombra), depois Shift (pintura). Soltar o modificador volta ao traço; mudanças durante um gesto separam o histórico por trecho. Duplicação, undo/redo, salvamento e exportação incluem as novas subcamadas. Arquivos v1–v3 abrem com a arte existente no traço.
 
 ### Conta-gotas e paleta de cores
