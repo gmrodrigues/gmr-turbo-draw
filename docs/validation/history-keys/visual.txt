@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.2.7-arch1.1 - Compatibility - Using Device: AMD - AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.4-arch1-2)
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Z desfaz sem Ctrl por evento de teclado
+PASS X refaz sem Ctrl por evento de teclado
+PASS Botões mostram os novos atalhos
+PASS Alt Meta e repetição automática não acionam histórico
+PASS Z em campo de texto não desfaz desenho
+PASS Z com diálogo aberto não desfaz desenho
+PASS Ctrl+Z continua disponível
+PASS Ctrl+Y continua disponível
+PASS Z funciona com Shift no modo pintura
+PASS X funciona com Shift no modo pintura
+PASS Z encerra e desfaz o gesto em andamento
+PASS X restaura o gesto desfeito
+RESULT HISTORY_KEYS: 13 checks, 0 failures

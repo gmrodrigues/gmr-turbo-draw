@@ -37,7 +37,7 @@ Execute `./bin/draw.sh` (Godot 4.7.2 no PATH) ou `launch.sh` no pacote Linux. Ao
 
 A sombra leva o valor HSV da cor abaixo diretamente ao valor do tom escolhido, misturado pela opacidade. Não cria pixels nas áreas transparentes. A sombra modifica somente a pintura; os traços e esboços ficam preservados. Ctrl tem prioridade sobre Tab e Shift. As duas caixas de exibir esboços começam marcadas; a referência usa 25% de opacidade e pelo menos 90% enquanto Ctrl estiver pressionado.
 
-**Navegação e histórico:** roda para zoom, botão do meio para arrastar, **F** para ajustar, **0** para 100%, **Ctrl+Z** para desfazer e **Ctrl+Y** para refazer. **B/E** selecionam pincel/borracha.
+**Navegação e histórico:** roda para zoom, botão do meio para arrastar, **F** para ajustar, **0** para 100%, **Z** para desfazer e **X** para refazer. **B/E** selecionam pincel/borracha.
 
 **Camadas e animação:** adicione e selecione camadas no painel direito. Na timeline, crie ou duplique quadros, ajuste duração e FPS e ative onion skin para ver quadros vizinhos. **Espaço** inicia e para a animação.
 
@@ -150,7 +150,7 @@ Crie um documento e use o botão esquerdo ou encoste a ponta da caneta sobre a p
 - **Tamanho** vai de 1 a 128 pixels do documento e independe do zoom.
 - **Opacidade** vai de 0 a 100%. Dentro de um mesmo traço, a cobertura usa o maior valor aplicado em cada pixel; sobrepor outro traço acumula tinta.
 - **Pressão** pode estar desligada, controlar tamanho ou controlar opacidade. O padrão é tamanho. Traços de mouse sem pressão utilizam força completa. Depois que um gesto recebe pressão de caneta, retornar a zero mantém a ponta fina; não volta ao máximo ao levantar a caneta. Hover e soltura não acrescentam tinta.
-- **Ctrl+Z** desfaz, **Ctrl+Y** ou **Ctrl+Shift+Z** refaz. Os botões do painel têm o mesmo efeito. Um gesto completo ocupa uma operação; uma edição nova após desfazer descarta o futuro.
+- **Z** desfaz e **X** refaz, sem Ctrl. Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z também continuam disponíveis. Os botões do painel têm o mesmo efeito. Um gesto completo ocupa uma operação; uma edição nova após desfazer descarta o futuro.
 - O histórico conserva até **50 operações** e **64 MiB** de blocos de imagem, incluindo o futuro disponível para refazer. As operações mais antigas são descartadas primeiro. Um traço maior que o orçamento permanece desenhado, mas não pode ser desfeito.
 - Botão direito mantido ao iniciar um traço funciona como borracha temporária. O botão lateral precisa estar mapeado para direito pelo sistema; se estiver mapeado para botão do meio, aciona navegação. Ponta invertida usa borracha quando o sistema informa esse recurso. Inclinação aparece no diagnóstico, mas o pincel redondo não muda de formato com ela.
 

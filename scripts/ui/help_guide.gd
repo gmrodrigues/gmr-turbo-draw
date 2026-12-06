@@ -60,7 +60,7 @@ Comece em Novo documento, escolha largura e altura e desenhe com a caneta ou o m
 
 [b]Navegar:[/b] roda aproxima/afasta; botão do meio arrasta; F ajusta à janela; 0 mostra 100%.
 [b]Animar:[/b] crie ou duplique quadros na timeline, ajuste duração/FPS, use onion skin e Espaço para reproduzir/parar.
-[b]Salvar:[/b] Ctrl+S guarda o projeto editável .tdraw. Arquivo permite abrir, importar PNG e exportar PNG ou sequência. Ctrl+Z desfaz; Ctrl+Y refaz.
+[b]Salvar:[/b] Ctrl+S guarda o projeto editável .tdraw. Arquivo permite abrir, importar PNG e exportar PNG ou sequência. Z desfaz; X refaz, sem Ctrl.
 
 O tutorial abre uma folha de treino separada, sem alterar o documento aberto. Reabra este guia por Ajuda ou F1."""
 	guide.add_child(text)

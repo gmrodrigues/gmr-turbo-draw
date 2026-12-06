@@ -216,8 +216,8 @@ func _ready() -> void:
 	_build_grid_panel(panel)
 	panel.add_child(HSeparator.new())
 	panel.add_child(label("HISTÓRICO", 13))
-	undo_button = button("Desfazer · Ctrl+Z", undo)
-	redo_button = button("Refazer · Ctrl+Y", redo)
+	undo_button = button("Desfazer · Z", undo)
+	redo_button = button("Refazer · X", redo)
 	panel.add_child(undo_button)
 	panel.add_child(redo_button)
 	history_info = label("0 operações", 13)
@@ -355,6 +355,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			files.save()
 	elif event.ctrl_pressed and event.keycode == KEY_O:
 		files.choose("open")
+	elif event.keycode in [KEY_Z, KEY_X] and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+		if event.keycode == KEY_Z:
+			undo()
+		else:
+			redo()
 	elif event.ctrl_pressed and event.keycode == KEY_Z:
 		if event.shift_pressed:
 			redo()
