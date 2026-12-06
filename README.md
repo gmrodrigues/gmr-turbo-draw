@@ -267,6 +267,8 @@ Validação das cores e atalhos em [controles do editor](docs/validation/EDITOR_
 
 Cada camada de cada quadro contém traço, pintura, sombra e esboço independentes. Sem modificador, o pincel desenha no **traço**. Segure **Shift** para pintar por baixo: o diâmetro da pintura é `4 × tamanho × pressão²`, enquanto o traço no modo de pressão por tamanho usa `tamanho × pressão`. Pintura, borracha e sombra usam a mesma curva de tamanho, além da opacidade escolhida: `4 × tamanho × pressão²`, com mínimo de 1px. Com tamanho 20, 25% de pressão dá 5px, 50% dá 20px e 100% dá 80px.
 
+Ao terminar um traço livre de pintura unindo o final ao começo, o interior é preenchido automaticamente com a mesma cor e opacidade. O preenchimento respeita a seleção e pode ser desfeito junto com o gesto. Contornos abertos e formas geométricas mantêm seu comportamento habitual.
+
 Segure **Tab** para desenhar a máscara de sombra com a cor atual. Ela preserva matiz, saturação e alfa da arte abaixo e ajusta seu valor HSV para o valor do tom escolhido, sem média; a opacidade mistura esse resultado proporcionalmente. Um tom mais claro ilumina, um mais escuro sombreia. Não cria tinta em áreas transparentes. A sombra afeta somente a pintura da própria camada e das camadas inferiores. Traços, inclusive suas bordas semitransparentes, e esboços não recebem sombra. A pintura de camadas superiores ainda pode cobrir os traços inferiores.
 
 Durante o sombreamento à mão livre, a aplicação atualiza apenas o quadrado afetado pelo movimento e mantém o restante estático. Ao soltar a caneta, sincroniza os blocos tocados.

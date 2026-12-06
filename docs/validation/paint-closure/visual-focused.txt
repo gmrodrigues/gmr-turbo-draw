@@ -1,0 +1,21 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.2.7-arch1.1 - Compatibility - Using Device: AMD - AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.4-arch1-2)
+
+PASS Interior recebe cor e opacidade do pincel
+PASS Borda e preenchimento não acumulam opacidade
+PASS Exterior permanece intacto
+PASS Contorno e preenchimento formam uma ação
+PASS Undo remove contorno e interior
+PASS Redo recupera interior
+PASS Bordas que se tocam fecham o contorno
+PASS Contorno aberto não preenche
+PASS Outros modos não preenchem: line
+PASS Outros modos não preenchem: shadow
+PASS Outros modos não preenchem: sketch
+PASS Contornos sem fechamento automático preservados
+PASS Borracha não apaga interior
+PASS Preenche dentro da seleção
+PASS Não pinta fora da seleção
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Canvas ativa fechamento na pintura livre
+RESULT PAINT_CLOSURE: 17 checks, 0 failures

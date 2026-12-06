@@ -1,0 +1,56 @@
+extends "res://tests/integration_test.gd"
+
+func loop(doc: Resource, end := Vector2(20, 20), plane := "paint", erase := false, enabled := true) -> void:
+	var stroke := Stroke.new(doc, Vector2(20, 20), Color(0.2, 0.6, 1), 2, 0.5, erase, 1, false, plane)
+	stroke.close_paint_loop = enabled
+	var points := PackedVector2Array([Vector2(20, 20), Vector2(90, 20), Vector2(90, 90), Vector2(20, 90), end])
+	for i in range(points.size()):
+		stroke.add_point(points[i], 0.5, i == 0)
+	stroke.finish()
+
+func run() -> void:
+	var doc := fresh()
+	loop(doc)
+	check(same_color(doc.get_pixel(Vector2i(50, 50)), Color(0.2, 0.6, 1, 0.5)), "Interior recebe cor e opacidade do pincel")
+	check(same_color(doc.get_pixel(Vector2i(50, 20)), doc.get_pixel(Vector2i(50, 50))), "Borda e preenchimento não acumulam opacidade")
+	check(doc.get_pixel(Vector2i(10, 50)).a == 0, "Exterior permanece intacto")
+	check(doc.undo_stack.size() == 1, "Contorno e preenchimento formam uma ação")
+	doc.undo()
+	check(doc.get_pixel(Vector2i(50, 50)).a == 0 and doc.get_pixel(Vector2i(50, 20)).a == 0, "Undo remove contorno e interior")
+	doc.redo()
+	check(doc.get_pixel(Vector2i(50, 50)).a > 0.49, "Redo recupera interior")
+	var near := fresh()
+	loop(near, Vector2(20, 21.5))
+	check(near.get_pixel(Vector2i(50, 50)).a > 0.49, "Bordas que se tocam fecham o contorno")
+	var open := fresh()
+	loop(open, Vector2(20, 40))
+	check(open.get_pixel(Vector2i(50, 50)).a == 0, "Contorno aberto não preenche")
+	for plane in ["line", "shadow", "sketch"]:
+		var other := fresh()
+		loop(other, Vector2(20, 20), plane)
+		check(other.get_pixel(Vector2i(50, 50)).a == 0, "Outros modos não preenchem: " + plane)
+	var outline := fresh()
+	loop(outline, Vector2(20, 20), "paint", false, false)
+	check(outline.get_pixel(Vector2i(50, 50)).a == 0, "Contornos sem fechamento automático preservados")
+	var erased := fresh()
+	var base := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	base.fill(Color.RED)
+	erased.active_layer().paint_tiles[Vector2i.ZERO] = base
+	loop(erased, Vector2(20, 20), "paint", true)
+	check(same_color(erased.get_pixel(Vector2i(50, 50)), Color.RED), "Borracha não apaga interior")
+	var selected := fresh()
+	selected.active_frame().selection.brush(Vector2(45, 30), Vector2(45, 80), 12, selected.dimensions)
+	loop(selected)
+	check(selected.get_pixel(Vector2i(45, 50)).a > 0.49, "Preenche dentro da seleção")
+	check(selected.get_pixel(Vector2i(70, 50)).a == 0, "Não pinta fora da seleção")
+	await resize_window(Vector2i(1280, 800))
+	app = load("res://scenes/main.tscn").instantiate()
+	stage.add_child(app)
+	await process_frame
+	app.install_document(fresh(), "")
+	app.canvas._set_plane_modifier(true, false)
+	app.canvas._start_stroke(Vector2(20, 20))
+	check(app.canvas.stroke.close_paint_loop and app.canvas.stroke.plane == "paint", "Canvas ativa fechamento na pintura livre")
+	app.canvas.finish_stroke()
+	print("RESULT PAINT_CLOSURE: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

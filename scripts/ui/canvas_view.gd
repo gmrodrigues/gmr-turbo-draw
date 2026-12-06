@@ -282,6 +282,7 @@ func _start_stroke(point: Vector2) -> void:
 	if (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
 		stroke = Stroke.new(document, point, brush_color, brush_size, brush_opacity,
 			_erasing(), pressure_mode, ctrl_held, "shadow" if tab_held else ("paint" if shift_held else "line"))
+		stroke.close_paint_loop = not _erasing()
 		stroke_has_samples = false
 
 func _effective_pressure() -> float:

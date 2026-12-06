@@ -23,6 +23,11 @@ var coverage: Dictionary = {}
 var modified: Dictionary = {}
 var modified_bounds := Rect2i()
 var finishing := false
+# Enabled only for freehand gestures; geometric outlines keep their own fill option.
+var close_paint_loop := false
+var paint_path := PackedVector2Array()
+var paint_start_radius := 0.5
+var paint_end_radius := 0.5
 
 func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: float, brush_opacity: float, erasing: bool, mode: int, sketch_target := false, plane_target := "line") -> void:
 	document = target
@@ -40,6 +45,8 @@ func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: flo
 	set_erasing(erasing)
 
 func set_erasing(value: bool) -> void:
+	if value:
+		close_paint_loop = false
 	erase = value
 	broad_pressure = plane in ["paint", "shadow"] or erase
 	diameter = base_diameter * (4.0 if broad_pressure else 1.0)
@@ -53,6 +60,14 @@ func add_point(point: Vector2, pressure: float, first := false) -> void:
 	var effective := clampf(pressure, 0.01, 1.0)
 	if first:
 		previous_pressure = effective
+	if close_paint_loop and plane == "paint" and not erase:
+		var radius := maxf(0.5, diameter * _size_pressure(effective) / 2.0)
+		if paint_path.is_empty():
+			paint_path.append(previous)
+			paint_start_radius = maxf(0.5, diameter * _size_pressure(previous_pressure) / 2.0)
+		if point != paint_path[-1]:
+			paint_path.append(point)
+		paint_end_radius = radius
 	var segment := _clip_segment(previous, point)
 	if segment.size() == 2:
 		var start: float = segment[0]
@@ -189,6 +204,10 @@ func _paint_pixel(x: int, y: int, alpha: float) -> void:
 
 func finish() -> void:
 	finishing = true
+	if close_paint_loop and plane == "paint" and not erase and paint_path.size() >= 3:
+		# Touching brush footprints close the contour even when their centers differ.
+		if paint_path[0].distance_to(paint_path[-1]) <= paint_start_radius + paint_end_radius:
+			fill_polygon(paint_path)
 	var changed_before: Dictionary = {}
 	var after: Dictionary = {}
 	for key in before:
