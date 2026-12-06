@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Bounded, deterministic, alpha-weighted RGB k-means over the final active frame.
+# Bounded, deterministic, alpha-weighted RGB k-means over visible paint sublayers of the active frame.
 const MAX_TILES := 128
 const MAX_SAMPLES := 8192
 const MAX_BINS := 512
@@ -11,7 +11,15 @@ static func distance(a: Color, b: Color) -> float:
 
 static func extract(document: Resource, count := 7) -> Array[Color]:
 	var colors: Array[Color] = []
-	var keys: Array = document.composite_keys()
+	var paint_layers: Array[Resource] = []
+	var paint_keys: Dictionary = {}
+	for layer in document.layers:
+		if not layer.visible or layer.opacity <= 0:
+			continue
+		paint_layers.append(layer)
+		for key in layer.paint_tiles:
+			paint_keys[key] = true
+	var keys: Array = paint_keys.keys()
 	if keys.is_empty() or count < 1:
 		return colors
 	keys.sort_custom(func(a: Vector2i, b: Vector2i): return a.y < b.y or (a.y == b.y and a.x < b.x))
@@ -20,9 +28,20 @@ static func extract(document: Resource, count := 7) -> Array[Color]:
 	var histogram: Dictionary = {}
 	for index in range(tile_count):
 		var key: Vector2i = keys[index * keys.size() / tile_count]
-		var image: Image = document.composite_tile(key)
-		if image == null:
-			continue
+		# Compose only paint: ink, sketches and shadows cannot alter the palette.
+		var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for layer in paint_layers:
+			if not layer.paint_tiles.has(key):
+				continue
+			var source: Image = layer.paint_tiles[key]
+			if layer.opacity < 1.0:
+				source = source.duplicate()
+				for y in range(64):
+					for x in range(64):
+						var pixel := source.get_pixel(x, y)
+						pixel.a *= layer.opacity
+						source.set_pixel(x, y, pixel)
+			image.blend_rect(source, Rect2i(0, 0, 64, 64), Vector2i.ZERO)
 		var offset_x := posmod(key.x * 17 + key.y * 7, spacing)
 		var offset_y := posmod(key.x * 11 + key.y * 19, spacing)
 		for y in range(offset_y, 64, spacing):

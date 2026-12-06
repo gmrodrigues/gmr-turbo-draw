@@ -50,7 +50,7 @@ Comece em Novo documento, escolha largura e altura e desenhe com a caneta ou o m
 
 [b]Esc · Borracha temporária:[/b] apaga a subcamada em uso. Combine Ctrl+Esc, Shift+Esc ou Tab+Esc. Soltar os modificadores retorna ao traço; Ctrl tem prioridade sobre Tab e Shift.
 
-[b]Alt · Conta-gotas:[/b] segure Alt e clique ou arraste sobre a arte para escolher sua cor. A lupa 4× aparece no painel superior direito. A paleta guarda a última cor e cores dominantes do quadro por k-means.
+[b]Alt · Conta-gotas:[/b] segure Alt e clique ou arraste sobre a arte para escolher sua cor. A lupa 4× aparece no painel superior direito. A paleta guarda a última cor e cores dominantes das subcamadas de pintura visíveis por k-means.
 
 [b]A · Balde:[/b] segure e clique para preencher ou apagar uma região da subcamada em uso, respeitando a seleção. Soltar A restaura a ferramenta.
 

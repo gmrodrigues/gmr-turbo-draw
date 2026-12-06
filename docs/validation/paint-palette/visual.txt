@@ -1,0 +1,50 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.6 (Core Profile) Mesa 26.2.7-arch1.1 - Compatibility - Using Device: AMD - AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.64, 7.3.4-arch1-2)
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS K-means ignora documento transparente
+PASS K-means encontra cores e ordena pela cobertura
+PASS K-means determinístico sem mudança aleatória de paleta
+PASS Clusters excluem camadas ocultas e esboços
+PASS Traços, sombra e esboço não alteram dominantes da pintura
+PASS Sem pintura não há cores dominantes
+PASS Alt ativa conta-gotas e lupa, sem borracha
+PASS Conta-gotas sincroniza pincel e seletor de cor
+PASS Última cor escolhida ocupa primeiro slot
+PASS Escolher cor não pinta, apaga ou cria histórico de desenho
+PASS Lupa usa amostra de 48x32 pixels
+PASS Lupa amplia a amostra em exatamente 4x
+PASS Lupa fica no painel direito fora da área de desenho
+PASS Transparência não substitui a última cor válida
+PASS Soltar Alt desativa conta-gotas e oculta lupa
+PASS Esc apaga temporariamente sem mudar ferramenta selecionada
+PASS Soltar Esc restaura pincel
+PASS Paleta mostra última cor e clusters significativos
+PASS Clicar em cluster escolhe cor e atualiza último slot
+PASS Salva projeto com última cor escolhida
+PASS Reabre a última cor escolhida
+PASS Validação rejeita cor persistida inválida
+PASS Projetos anteriores sem última cor continuam aceitos:
+PASS Esc em diálogo cancela sem ativar borracha
+PASS Perda de foco limpa conta-gotas e lupa
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Paleta mantém área útil na janela mínima
+PASS Pintura, borracha e sombra têm mesma resposta de tamanho a 10%
+PASS Pintura, borracha e sombra têm mesma resposta de tamanho a 25%
+PASS Pintura, borracha e sombra têm mesma resposta de tamanho a 50%
+PASS Pintura, borracha e sombra têm mesma resposta de tamanho a 75%
+PASS Pintura, borracha e sombra têm mesma resposta de tamanho a 100%
+PASS Pressão leve mantém precisão fora dos 5px: erase
+PASS Pressão alta alcança área ampla de 80px: erase
+PASS Pressão leve mantém precisão fora dos 5px: shadow
+PASS Pressão alta alcança área ampla de 80px: shadow
+PASS Pressão zero ao levantar não cria bolinha com tamanho máximo
+PASS Correção de soltura mantém o corpo do traço
+PASS Hover sem contato encerra gesto sem prolongar tinta
+PASS Mouse sem pressão continua desenhando normalmente
+PASS Sombra aplica valor alvo exato em vez de média
+PASS Tom amostrado em sombra produz mesmo valor sobre outra cor
+PASS Valor exato conserva o matiz da arte abaixo
+PASS Reaplicar tom amostrado não escurece novamente
+PASS Opacidade parcial mistura valor alvo e preserva transparência
+RESULT PICKER: 46 checks, 0 failures
