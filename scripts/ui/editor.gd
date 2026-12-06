@@ -128,9 +128,9 @@ func _ready() -> void:
 	shapes.columns = 2
 	tools.add_child(shapes)
 	for kind in range(Shape.NAMES.size()):
-		var shape_button := button("%s %s" % [SHAPE_LABELS[kind], Shape.KEY_LABELS[kind]], select_shape.bind(kind))
+		var shape_button := button(SHAPE_LABELS[kind], select_shape.bind(kind))
 		shape_button.toggle_mode = true
-		shape_button.tooltip_text = "%s (%s) · arraste na página\n1: proporção · 2: a partir do centro · 3: preencher · Esc: cancelar" % [Shape.NAMES[kind], Shape.KEY_LABELS[kind]]
+		shape_button.tooltip_text = "%s · arraste na página\n1: proporção · 2: a partir do centro · 3: preencher · Esc: cancelar" % Shape.NAMES[kind]
 		shape_button.add_theme_font_size_override("font_size", 12)
 		shape_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		shape_button.clip_text = true
@@ -176,13 +176,14 @@ func _ready() -> void:
 	var navigation := VBoxContainer.new()
 	left_column.add_child(navigation)
 	navigation.add_child(label("NAVEGAÇÃO", 13))
-	navigation.add_child(label("Ctrl: esboço\nAlt: conta-gotas\nEsc: borracha\nShift: pintura · Tab: sombra\nRoda: zoom · Meio: pan\nEspaço: iniciar/parar\nF: ajustar · 0: 100%", 13))
+	navigation.add_child(label("Ctrl: esboço\nAlt: conta-gotas\nEsc: borracha\nShift: pintura · Tab: sombra\nA: balde · S: seleção\nRoda: zoom · Meio: pan\nEspaço: iniciar/parar\nF: ajustar · 0: 100%", 13))
 	canvas = CanvasView.new()
 	canvas.name = "CanvasView"
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(canvas)
 	canvas.cursor_moved.connect(_cursor_moved)
+	canvas.tool_mode_changed.connect(_update_context)
 	canvas.input_sample.connect(_pen_sample)
 	canvas.stroke_finished.connect(diagnostics.stroke_finished)
 	canvas.temporary_eraser_changed.connect(_update_tool_buttons)
@@ -364,8 +365,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5] and not event.ctrl_pressed and not event.alt_pressed and not event.shift_pressed and not event.meta_pressed:
 		if not _context_option(int(event.keycode - KEY_1 + 1)):
 			return
-	elif event.keycode in Shape.KEYS and not event.ctrl_pressed and not event.alt_pressed and not event.shift_pressed:
-		select_shape(Shape.KEYS.find(event.keycode))
 	elif event.keycode == KEY_B and not event.ctrl_pressed and not event.alt_pressed:
 		select_tool(false)
 	elif event.keycode == KEY_E and not event.ctrl_pressed and not event.alt_pressed:
@@ -620,7 +619,15 @@ func _preview_changed() -> void:
 func _context_option(number: int) -> bool:
 	if not canvas._tools_available():
 		return false
-	if canvas.shape_kind < 0:
+	if canvas.selection_held:
+		if number == 1:
+			canvas.clear_selection()
+		elif number == 2:
+			canvas.finish_stroke()
+			canvas.bound_selection.select_all(canvas.document.dimensions)
+		else:
+			return false
+	elif canvas.shape_kind < 0:
 		if number == 1:
 			set_grid({"visible": not canvas.document.grid.visible})
 		elif number == 2:
@@ -654,6 +661,18 @@ func _update_context() -> void:
 	if not canvas.editing_enabled:
 		context_info.text = "Animação em reprodução · Espaço para parar"
 		return
+	if canvas.alt_held:
+		context_info.text = "Conta-gotas · Clique/arraste para escolher cor · Lupa 4× no painel direito"
+		return
+	if canvas.area_busy:
+		context_info.text = "Calculando região… · Esc cancela sem alterar a tinta"
+		return
+	if canvas.selection_held:
+		context_info.text = "Seleção · Pinte para selecionar · Feche no marcador · Dois toques: varinha mágica · 1: limpar · 2: tudo"
+		return
+	if canvas.area_held:
+		context_info.text = "Balde · Clique para " + ("apagar" if canvas._erasing() else "preencher") + " região contígua · Subcamada: " + {"line": "traço", "paint": "pintura", "shadow": "sombra", "sketch": "esboço"}[canvas.current_plane()]
+		return
 	var grid = canvas.document.grid
 	var options := PackedStringArray()
 	var title := "Borracha" if canvas.eraser else "Pincel"
@@ -668,4 +687,4 @@ func _update_context() -> void:
 	else:
 		options.append(_option_text(1, "Grade", grid.visible))
 		options.append(_option_text(2, "Ímã das formas", grid.magnet))
-	context_info.text = title + "  |  " + "  ·  ".join(options) + ("  |  Números: alternar · Esc: cancelar arrasto" if canvas.shape_kind >= 0 else "  |  Números: alternar")
+	context_info.text = title + "  |  " + "  ·  ".join(options) + ("  |  Números: alternar · Esc: cancelar arrasto" if canvas.shape_kind >= 0 else "  |  A: balde · S: seleção")

@@ -12,7 +12,8 @@ func run() -> void:
 	app.install_document(document, "")
 	var canvas = app.canvas
 	canvas.actual_size()
-	await key(KEY_R)
+	app.shape_buttons[Shape.Kind.RECTANGLE].pressed.emit()
+	await process_frame
 	check(app.context_info.text.begins_with("Retângulo") and app.context_info.text.contains("1 · Proporção") and app.context_info.text.contains("2 · Do centro") and app.context_info.text.contains("3 · Preencher"), "Barra mostra opções numéricas da forma ativa")
 	var original_zoom: float = canvas.zoom
 	await key(KEY_1)
@@ -40,7 +41,8 @@ func run() -> void:
 	pointer(Vector2(240, 120), false)
 	check(document.get_pixel(Vector2i(210, 160)).a > 0.99 and document.undo_stack.size() == count + 1, "Soltar confirma a opção numérica em uma única operação")
 	await key(KEY_1)
-	await key(KEY_L)
+	app.shape_buttons[Shape.Kind.LINE].pressed.emit()
+	await process_frame
 	check(app.context_info.text.contains("Ângulo de 45°") and not app.context_info.text.contains("3 · Preencher"), "Reta mostra opção de ângulo e omite preenchimento")
 	await key(KEY_3)
 	check(not canvas.shape_filled, "3 não ativa preenchimento na reta")
@@ -52,7 +54,8 @@ func run() -> void:
 	check(document.grid.magnet, "2 no pincel alterna ímã")
 	await key(KEY_E)
 	check(app.context_info.text.begins_with("Borracha"), "Borracha tem seu próprio contexto")
-	await key(KEY_R)
+	app.shape_buttons[Shape.Kind.RECTANGLE].pressed.emit()
+	await process_frame
 	var number_input: LineEdit = app.size_input.get_line_edit()
 	number_input.grab_focus()
 	await key(KEY_1)

@@ -5,8 +5,6 @@ extends RefCounted
 const Stroke = preload("res://scripts/drawing/stroke.gd")
 enum Kind { LINE, RECTANGLE, SQUARE, RHOMBUS, TRIANGLE, CIRCLE, ELLIPSE }
 const NAMES := ["Reta", "Retângulo", "Quadrado", "Losango", "Triângulo", "Círculo", "Elipse"]
-const KEYS := [KEY_L, KEY_R, KEY_Q, KEY_D, KEY_T, KEY_C, KEY_O]
-const KEY_LABELS := ["L", "R", "Q", "D", "T", "C", "O"]
 
 static func closed(kind: int) -> bool:
 	return kind != Kind.LINE

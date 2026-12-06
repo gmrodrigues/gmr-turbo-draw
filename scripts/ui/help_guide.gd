@@ -52,7 +52,11 @@ Comece em Novo documento, escolha largura e altura e desenhe com a caneta ou o m
 
 [b]Alt · Conta-gotas:[/b] segure Alt e clique ou arraste sobre a arte para escolher sua cor. A lupa 4× aparece no painel superior direito. A paleta guarda a última cor e cores dominantes do quadro por k-means.
 
-[b]Formas:[/b] selecione uma forma e arraste. A barra inferior mostra suas opções: 1 proporção/ângulo, 2 centro, 3 preencher, 4 grade, 5 ímã. Pressione o número para alternar; Shift e Alt mantêm suas funções acima.
+[b]A · Balde:[/b] segure e clique para preencher ou apagar uma região da subcamada em uso, respeitando a seleção. Soltar A restaura a ferramenta.
+
+[b]S · Seleção:[/b] pinte para selecionar; volte ao círculo inicial e solte para fechar o interior. Dois toques usam a varinha mágica na subcamada ativa. Com S: 1 limpa, 2 seleciona tudo. A seleção limita a tinta, mas não sai no PNG nem é salva no projeto.
+
+[b]Formas:[/b] escolha uma forma pelos botões e arraste. A barra inferior mostra suas opções: 1 proporção/ângulo, 2 centro, 3 preencher, 4 grade, 5 ímã. Pressione o número para alternar; Shift e Alt mantêm suas funções acima.
 
 [b]Navegar:[/b] roda aproxima/afasta; botão do meio arrasta; F ajusta à janela; 0 mostra 100%.
 [b]Animar:[/b] crie ou duplique quadros na timeline, ajuste duração/FPS, use onion skin e Espaço para reproduzir/parar.

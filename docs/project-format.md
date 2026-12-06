@@ -135,3 +135,7 @@ A escrita passa a v6 e acrescenta o objeto obrigatório `grid`: `mode` (`cartesi
 Traço, pintura, sombra, esboço, cores e metadados da v5 permanecem preservados. Leitores anteriores rejeitam v6 para evitar perda silenciosa da grade. Projetos v1–v5 continuam aceitos e recebem a grade padrão se ela não estiver presente.
 
 A versão de teste original da PR #1 usava v3 para grade, antes de incorporar os esboços da main. Ela é identificada pela presença de `grid` e ausência de `show_all_sketches`; seus pixels são lidos como traço e a grade é validada. O v3 da main continua exigindo os campos dos esboços. A próxima gravação de ambos usa v6.
+
+## Seleção da sessão
+
+Cada quadro mantém uma máscara de seleção temporária em blocos L8. Ela limita a rasterização e o balde em todas as camadas e subcamadas do quadro, sem integrar a imagem composta. Não é serializada no manifesto nem nos PNGs; a estrutura de projeto permanece v6. Ao reabrir, o desenho permanece idêntico e a seleção começa desativada.

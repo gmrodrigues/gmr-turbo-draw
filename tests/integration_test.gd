@@ -24,7 +24,8 @@ func run() -> void:
 	canvas.actual_size()
 	app.size_input.value = 4
 	app.choose_color(Color.RED)
-	await key(KEY_R)
+	app.shape_buttons[Shape.Kind.RECTANGLE].pressed.emit()
+	await process_frame
 	await key(KEY_3)
 	await hold(KEY_SHIFT, true)
 	drag(Vector2(20, 20), Vector2(100, 80))

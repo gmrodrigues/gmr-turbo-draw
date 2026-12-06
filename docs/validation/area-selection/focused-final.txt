@@ -1,0 +1,53 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Balde preenche região transparente atravessando blocos
+PASS Balde inteiro gera uma operação de histórico
+PASS Undo do balde restaura transparência e remove blocos
+PASS Redo restaura preenchimento completo
+PASS Borracha com balde apaga a região conectada
+PASS Balde modifica somente subcamada paint
+PASS Undo mantém destino correto: paint
+PASS Balde modifica somente subcamada shadow
+PASS Undo mantém destino correto: shadow
+PASS Balde modifica somente subcamada sketch
+PASS Undo mantém destino correto: sketch
+PASS Balde não pinta traço de camada oculta
+PASS Balde permite esboço independente da visibilidade
+PASS Balde respeita barreira na própria subcamada
+PASS Preencher com mesma cor não cria histórico vazio
+PASS Balde respeita seleção ativa
+PASS Pincel também é recortado pela seleção
+PASS Formas preenchidas obedecem à seleção
+PASS S ativa seleção temporária e contexto
+PASS Voltar ao ponto inicial fecha seleção e inclui interior
+PASS Ponto inicial da seleção permanece marcado
+PASS Selecionar não altera tinta, histórico nem estado salvo
+PASS Soltar S restaura ferramenta e mantém seleção
+PASS Seleção acompanha o quadro ao trocar de camada
+PASS Outro quadro começa com seleção independente
+PASS Voltar ao quadro recupera sua seleção
+PASS 1 limpa seleção enquanto S está pressionado
+PASS 2 seleciona toda a página
+PASS Dois toques selecionam somente região contígua da cor tocada
+PASS Varinha não modifica o desenho
+PASS A ativa balde temporário e contexto
+PASS Balde por evento funciona e soltar A restaura ferramenta
+PASS Perder foco limpa A e S temporários
+PASS Letras antigas não trocam mais a forma selecionada
+PASS Botões das formas não anunciam atalhos por letras
+PASS Digitar A ou S em campo não ativa ferramentas
+PASS Ctrl+S continua salvar, sem ativar seleção
+PASS Região grande cede execução entre lotes
+PASS Cancelar operação em lotes não deixa tinta nem histórico parcial
+PASS Balde respeita cobertura parcial e limites da seleção
+PASS Balde mantém opacidade escolhida
+PASS Regiões apenas diagonais não são conectadas
+PASS Soltar A após clicar permite concluir o preenchimento em lotes
+PASS Duplo clique nativo com Shift seleciona região da pintura sem usar o traço
+PASS Projeto com seleção ativa é salvo
+PASS Seleção é auxiliar da sessão e não altera formato do projeto
+PASS Exportação não contém a sobreposição da seleção
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Novos modos preservam área de desenho mínima
+RESULT AREA: 50 checks, 0 failures

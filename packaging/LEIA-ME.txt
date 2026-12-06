@@ -17,7 +17,7 @@ Os checkboxes abaixo de Camada visível controlam esboços; Ctrl mostra todos.
 Esboço atual / Outros esboços: seletores azul-claro e laranja-claro;
 as cores mudam só a visualização, preservando a tinta original.
 Opacidade esboço %: padrão 25%; Ctrl usa pelo menos 90% e preserva valores maiores.
-Esboços são salvos no .tdraw v3, mas não entram em PNGs e sequências.
+Esboços são salvos no .tdraw v6, mas não entram em PNGs e sequências.
 A timeline cria/duplica/ordena quadros, FPS e duração controlam o tempo.
 Espaço, Enter ou ▶ inicia/para a prévia; selecione um quadro ou pare para editar.
 Onion mostra os vizinhos sem modificar a imagem. Arquivo exporta PNG e sequência.
@@ -46,3 +46,8 @@ Esc: borracha temporária, com a curva de pressão gradual da pintura e da sombr
 
 Formas: 1 proporção, 2 centro, 3 preencher, 4 grade, 5 ímã.
 A barra inferior mostra as opções e seus estados para a ferramenta selecionada.
+
+Segure A e clique para preencher/apagar região contígua na subcamada em uso.
+Segure S para pintar seleção; retorne ao início para fechar o contorno.
+Dois toques com S usam a varinha mágica; S+1 limpa e S+2 seleciona tudo.
+Formas são escolhidas pelos botões, sem atalhos de letras.

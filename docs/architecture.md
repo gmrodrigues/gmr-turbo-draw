@@ -76,3 +76,9 @@ Cada `DrawingLayer` mantém `sketch_tiles` e `sketch_visible`, além dos blocos 
 `drawing/shape.gd` gera a geometria; o contorno reutiliza `Stroke` e o preenchimento usa varredura com antialiasing. Ambos usam a subcamada de destino e o histórico existentes. `drawing_grid.gd` mantém configuração e encaixe; grade e prévia são desenhadas só no CanvasView, sem entrar na exportação.
 
 A barra de contexto do editor apresenta opções numéricas da ferramenta e seus estados. Shift/Alt continuam destinados aos modos globais, sem alterar a geometria. A persistência v6 combina grade, esboços e subcamadas, preservando leitura dos projetos anteriores.
+
+## Regiões e seleção da sessão
+
+`drawing/region.gd` calcula regiões de quatro vizinhos por varredura, em lotes, e prepara novos blocos antes do commit ao histórico. O CanvasView valida documento, quadro, camada, estado e revisão da seleção entre lotes, evitando aplicação parcial após cancelamento ou troca de contexto.
+
+Cada DrawingFrame mantém uma máscara temporária Selection, em blocos L8. Stroke consulta essa máscara no ponto único de escrita, incluindo formas; o balde também a usa para limitar a região e sua cobertura. A composição/exportação não consulta a seleção. O CanvasView desenha a sobreposição separadamente e prepara texturas apenas dos blocos visíveis.

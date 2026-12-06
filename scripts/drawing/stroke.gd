@@ -8,6 +8,7 @@ var broad_pressure := false
 var sketch := false
 var plane := "line"
 var target_tiles: Dictionary
+var selection: RefCounted
 var color: Color
 var diameter: float
 var base_diameter: float
@@ -28,6 +29,7 @@ func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: flo
 	plane = "sketch" if sketch else plane_target
 	target_tiles = layer.plane_tiles(plane)
 	frame_id = target.active_frame_id
+	selection = target.active_frame().selection
 	previous = point
 	color = brush_color
 	base_diameter = clampf(brush_size, 1, 128)
@@ -152,6 +154,10 @@ func fill_polygon(points: PackedVector2Array) -> void:
 	document.pixels_changed.emit(modified.keys())
 
 func _paint_pixel(x: int, y: int, alpha: float) -> void:
+	if selection.active:
+		alpha *= selection.coverage(Vector2i(x, y))
+		if alpha <= 0:
+			return
 	var key := Vector2i(x / Document.TILE_SIZE, y / Document.TILE_SIZE)
 	var local := Vector2i(x % Document.TILE_SIZE, y % Document.TILE_SIZE)
 	if not coverage.has(key):

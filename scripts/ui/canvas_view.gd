@@ -1,6 +1,7 @@
 extends Control
 
 signal cursor_moved(point: Vector2, inside: bool)
+signal tool_mode_changed
 signal view_changed
 signal sketch_override_changed(active: bool)
 signal temporary_eraser_changed(active: bool)
@@ -9,6 +10,22 @@ signal picker_changed(active: bool)
 signal picker_sample(image: Image, color: Color, point: Vector2i)
 signal input_sample(info: Dictionary)
 signal stroke_finished
+const Region = preload("res://scripts/drawing/region.gd")
+var area_held := false
+var selection_held := false
+var selection_drawing := false
+var selection_path := PackedVector2Array()
+var selection_travel := 0.0
+var selection_start := Vector2.ZERO
+var selection_subtract := false
+var selection_before: Dictionary = {}
+var last_selection_tap := -1000
+var last_selection_point := Vector2.ZERO
+var last_selection_before: Dictionary = {}
+var bound_selection: RefCounted
+var selection_textures: Dictionary = {}
+var area_busy := false
+var area_generation := 0
 const Stroke = preload("res://scripts/drawing/stroke.gd")
 const Shape = preload("res://scripts/drawing/shape.gd")
 const Grid = preload("res://scripts/model/drawing_grid.gd")
@@ -72,6 +89,7 @@ func set_document(value: Resource) -> void:
 		document.frames_changed.disconnect(_layers_changed)
 		document.animation_changed.disconnect(_animation_changed)
 	document = value
+	_bind_selection()
 	textures.clear()
 	onion_textures.clear()
 	dirty_tiles.clear()
@@ -130,6 +148,7 @@ func _on_resized() -> void:
 		refresh()
 
 func _layers_changed() -> void:
+	_bind_selection()
 	if document == null:
 		return
 	textures.clear()
@@ -160,6 +179,7 @@ func _set_ctrl(value: bool) -> void:
 		_start_stroke(point)
 	_layers_changed()
 	sketch_override_changed.emit(ctrl_held)
+	tool_mode_changed.emit()
 
 func _set_escape(value: bool) -> void:
 	if escape_held == value:
@@ -172,7 +192,7 @@ func _set_escape(value: bool) -> void:
 	temporary_eraser_changed.emit(escape_held)
 
 func _tools_available() -> bool:
-	if document == null or not editing_enabled:
+	if document == null or not editing_enabled or area_busy:
 		return false
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
@@ -191,6 +211,7 @@ func _set_alt(value: bool) -> void:
 	picker_dragging = false
 	mouse_default_cursor_shape = Control.CURSOR_CROSS
 	picker_changed.emit(value)
+	tool_mode_changed.emit()
 	if value:
 		_update_picker((get_local_mouse_position() - offset) / zoom, false)
 
@@ -230,6 +251,7 @@ func _set_plane_modifier(value: bool, shadow: bool) -> void:
 		tab_held = value
 	else:
 		shift_held = value
+	tool_mode_changed.emit()
 	if stroke != null:
 		var point: Vector2 = stroke.previous
 		finish_stroke()
@@ -239,7 +261,7 @@ func _erasing() -> bool:
 	return eraser or escape_held or pen_inverted or side_button
 
 func _start_stroke(point: Vector2) -> void:
-	if document == null or not editing_enabled or alt_held:
+	if document == null or not editing_enabled or alt_held or area_busy:
 		return
 	if (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
 		stroke = Stroke.new(document, point, brush_color, brush_size, brush_opacity,
@@ -288,9 +310,20 @@ func _gui_input(event: InputEvent) -> void:
 			picker_dragging = true
 			_update_picker((event.position - offset) / zoom, true)
 			accept_event()
-		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and document != null and editing_enabled:
+		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and document != null and editing_enabled and not area_busy:
 			var point: Vector2 = (event.position - offset) / zoom
-			if shape_kind >= 0 and (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
+			if selection_held and document.contains_pixel(Vector2i(point.floor())):
+				if event.double_click or (Time.get_ticks_msec() - last_selection_tap < 350 and point.distance_to(last_selection_point) * zoom < 12):
+					if not last_selection_before.is_empty():
+						bound_selection.restore(last_selection_before)
+					last_selection_before = {}
+					last_selection_tap = -1000
+					_run_area(point, true)
+				else:
+					_begin_selection(point)
+			elif area_held:
+				_run_area(point, false)
+			elif shape_kind >= 0 and (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
 				_begin_shape(point, event)
 			else:
 				_start_stroke(point)
@@ -346,6 +379,11 @@ func _commit_shape() -> void:
 	queue_redraw()
 
 func finish_stroke() -> void:
+	area_generation += 1
+	if area_busy:
+		area_busy = false
+		tool_mode_changed.emit()
+	_finish_selection()
 	cancel_shape()
 	if stroke == null:
 		return
@@ -357,6 +395,39 @@ func finish_stroke() -> void:
 	stroke_finished.emit()
 
 func _input(event: InputEvent) -> void:
+	if area_busy and event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
+		finish_stroke()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.keycode in [KEY_A, KEY_S] and not event.echo:
+		var available: bool = _tools_available() and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed
+		var value: bool = event.pressed and available
+		if event.keycode == KEY_A:
+			if area_held != value:
+				if not area_busy:
+					finish_stroke()
+				area_held = value
+		else:
+			if selection_held != value:
+				if not area_busy:
+					finish_stroke()
+				selection_held = value
+		tool_mode_changed.emit()
+		if value:
+			get_viewport().set_input_as_handled()
+	if selection_drawing:
+		if event is InputEventMouseMotion:
+			if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+				_sample_motion(event)
+				_extend_selection((event.position - global_position - offset) / zoom)
+			else:
+				_finish_selection()
+			get_viewport().set_input_as_handled()
+			return
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			_finish_selection()
+			get_viewport().set_input_as_handled()
+			return
 	if shaping and event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
 		cancel_shape()
 		get_viewport().set_input_as_handled()
@@ -433,6 +504,9 @@ func _notification(what: int) -> void:
 		_notification_mouse_exit()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		finish_stroke()
+		area_held = false
+		selection_held = false
+		tool_mode_changed.emit()
 		_set_ctrl(false)
 		_set_alt(false)
 		_set_escape(false)
@@ -476,6 +550,8 @@ func _draw() -> void:
 			draw_texture_rect(textures[key], tile_rect, false)
 	if document.grid.visible and editing_enabled:
 		_draw_grid(visible)
+	if editing_enabled:
+		_draw_selection(visible)
 	draw_rect(page, Color("78859d"), false, 1.0)
 	if shaping:
 		_draw_shape_preview()
@@ -605,3 +681,176 @@ func _clip(from: Vector2, to: Vector2, area: Rect2) -> Array:
 	if low > high:
 		return []
 	return [from.lerp(to, low), from.lerp(to, high)]
+
+func current_plane() -> String:
+	return "sketch" if ctrl_held else ("shadow" if tab_held else ("paint" if shift_held else "line"))
+
+func _bind_selection() -> void:
+	var next: RefCounted = document.active_frame().selection if document != null else null
+	if next == bound_selection:
+		return
+	area_generation += 1
+	area_busy = false
+	selection_drawing = false
+	selection_path.clear()
+	last_selection_before = {}
+	last_selection_tap = -1000
+	if bound_selection != null:
+		bound_selection.changed.disconnect(_selection_changed)
+	bound_selection = next
+	selection_textures.clear()
+	if bound_selection != null:
+		bound_selection.changed.connect(_selection_changed)
+		for key in bound_selection.tiles:
+			bound_selection.dirty[key] = true
+	_selection_changed()
+
+func _selection_changed() -> void:
+	if bound_selection == null or not bound_selection.active:
+		selection_textures.clear()
+	queue_redraw()
+	tool_mode_changed.emit()
+
+func _begin_selection(point: Vector2) -> void:
+	finish_stroke()
+	selection_before = bound_selection.snapshot()
+	selection_drawing = true
+	selection_start = point
+	selection_path = PackedVector2Array([point])
+	selection_travel = 0
+	selection_subtract = _erasing()
+	bound_selection.brush(point, point, brush_size, document.dimensions, selection_subtract)
+	queue_redraw()
+
+func _extend_selection(point: Vector2) -> void:
+	var previous := selection_path[-1]
+	selection_travel += previous.distance_to(point)
+	bound_selection.brush(previous, point, brush_size, document.dimensions, selection_subtract)
+	if previous.distance_to(point) >= 0.5:
+		selection_path.append(point)
+	queue_redraw()
+
+func _finish_selection() -> void:
+	if not selection_drawing:
+		return
+	selection_drawing = false
+	var closing_radius := maxf(2, 8 / zoom)
+	if selection_path.size() >= 4 and selection_travel > closing_radius * 4 and selection_path[-1].distance_to(selection_start) <= closing_radius:
+		bound_selection.fill_polygon(selection_path, document.dimensions, selection_subtract)
+	if selection_travel * zoom < 6:
+		last_selection_tap = Time.get_ticks_msec()
+		last_selection_point = selection_start
+		last_selection_before = selection_before
+	else:
+		last_selection_tap = -1000
+		last_selection_before = {}
+	queue_redraw()
+
+func clear_selection() -> void:
+	finish_stroke()
+	selection_path.clear()
+	last_selection_before = {}
+	last_selection_tap = -1000
+	if bound_selection != null:
+		bound_selection.clear()
+
+func _area_valid(generation: int, doc: Resource, frame_id: int, layer_id: int, state: int, revision: int) -> bool:
+	return is_inside_tree() and generation == area_generation and document == doc and doc.active_frame_id == frame_id and doc.active_layer_id == layer_id and doc.state_id == state and bound_selection.revision == revision and editing_enabled
+
+func _run_area(point: Vector2, select: bool) -> void:
+	if not _tools_available() or not document.contains_pixel(Vector2i(point.floor())):
+		return
+	var doc := document
+	var layer: Resource = doc.active_layer()
+	var plane := current_plane()
+	if not select and plane != "sketch" and not layer.visible:
+		return
+	if select and _erasing() and not bound_selection.active:
+		return
+	finish_stroke()
+	var generation := area_generation
+	var frame_id: int = doc.active_frame_id
+	var state: int = doc.state_id
+	var revision: int = bound_selection.revision
+	var region := Region.new(layer.plane_tiles(plane), doc.dimensions, Vector2i(point.floor()), null if select else bound_selection)
+	var erase := _erasing()
+	var color := brush_color
+	var opacity := brush_opacity
+	area_busy = true
+	tool_mode_changed.emit()
+	while not region.step():
+		await get_tree().process_frame
+		if not _area_valid(generation, doc, frame_id, layer.id, state, revision):
+			_end_area(generation)
+			return
+	if select:
+		while not region.select_step(bound_selection, erase):
+			await get_tree().process_frame
+			if not _area_valid(generation, doc, frame_id, layer.id, state, revision):
+				_end_area(generation)
+				return
+		for key in region.staged:
+			bound_selection.tiles[key] = region.staged[key]
+			bound_selection.dirty[key] = true
+		bound_selection.active = true
+		bound_selection.notify()
+	else:
+		while not region.paint_step(color, opacity, erase):
+			await get_tree().process_frame
+			if not _area_valid(generation, doc, frame_id, layer.id, state, revision):
+				_end_area(generation)
+				return
+		var before: Dictionary = {}
+		var after: Dictionary = {}
+		var target: Dictionary = layer.plane_tiles(plane)
+		for key in region.staged:
+			var image: Image = region.staged[key]
+			if target.has(key) and image.get_data() == target[key].get_data():
+				continue
+			if image.is_invisible() and not target.has(key):
+				continue
+			before[key] = target[key].duplicate() if target.has(key) else null
+			after[key] = null if image.is_invisible() else image.duplicate()
+			target.erase(key)
+			if not image.is_invisible():
+				target[key] = image
+		doc.record_stroke(before, after, layer.id, frame_id, plane == "sketch", plane)
+		doc.pixels_changed.emit(before.keys())
+		if not before.is_empty():
+			stroke_finished.emit()
+	_end_area(generation)
+
+func _end_area(generation: int) -> void:
+	if generation == area_generation:
+		area_busy = false
+		tool_mode_changed.emit()
+
+func _draw_selection(visible: Rect2) -> void:
+	if bound_selection == null:
+		return
+	for key in bound_selection.dirty.keys():
+		var tile_rect := Rect2(offset + Vector2(key * 64) * zoom, Vector2.ONE * 64 * zoom)
+		if not tile_rect.intersects(visible):
+			continue
+		bound_selection.dirty.erase(key)
+		if not bound_selection.tiles.has(key):
+			selection_textures.erase(key)
+			continue
+		var mask: Image = bound_selection.tiles[key]
+		var overlay := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in range(64):
+			for x in range(64):
+				var amount := mask.get_pixel(x, y).r
+				if amount > 0:
+					overlay.set_pixel(x, y, Color(0.1, 0.85, 1, amount * 0.28))
+		selection_textures[key] = ImageTexture.create_from_image(overlay)
+	if bound_selection.active:
+		for key in selection_textures:
+			var rect := Rect2(offset + Vector2(key * 64) * zoom, Vector2.ONE * 64 * zoom)
+			if rect.intersects(visible):
+				draw_texture_rect(selection_textures[key], rect, false)
+	if selection_held and not selection_path.is_empty():
+		var start := offset + selection_start * zoom
+		draw_arc(start, 7, 0, TAU, 24, Color("ffb35c"), 2, true)
+		draw_line(start - Vector2(4, 0), start + Vector2(4, 0), Color.WHITE)
+		draw_line(start - Vector2(0, 4), start + Vector2(0, 4), Color.WHITE)

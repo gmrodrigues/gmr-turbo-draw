@@ -285,17 +285,17 @@ Contribuição de Marcelo Henrique Gonçalves (@billmask), integrada pela PR #1.
 
 ### Formas geométricas
 
-Escolha uma forma na paleta **FORMAS**, no painel de ferramentas, ou pelo atalho. Encoste a caneta (ou pressione o botão esquerdo) na página, arraste e solte. Durante o arrasto aparece uma prévia; os pixels só mudam ao soltar.
+Escolha uma forma pelos botões da paleta **FORMAS**, no painel de ferramentas. As letras não selecionam formas. Encoste a caneta (ou pressione o botão esquerdo) na página, arraste e solte. Durante o arrasto aparece uma prévia; os pixels só mudam ao soltar.
 
-| Forma | Atalho | Arrasto define | Com opção 1 |
-| --- | --- | --- | --- |
-| Reta | L | início e fim | ângulo em múltiplos de 45° |
-| Retângulo | R | caixa entre os cantos | quadrado |
-| Quadrado | Q | lado pelo maior eixo | — (sempre regular) |
-| Losango | D | caixa; vértices nos pontos médios | diagonais iguais |
-| Triângulo | T | caixa; vértice superior central | equilátero |
-| Círculo | C | diâmetro pelo maior eixo | — (sempre regular) |
-| Elipse | O | caixa | círculo |
+| Forma | Arrasto define | Com opção 1 |
+| --- | --- | --- |
+| Reta | início e fim | ângulo em múltiplos de 45° |
+| Retângulo | caixa entre os cantos | quadrado |
+| Quadrado | lado pelo maior eixo | — (sempre regular) |
+| Losango | caixa; vértices nos pontos médios | diagonais iguais |
+| Triângulo | caixa; vértice superior central | equilátero |
+| Círculo | diâmetro pelo maior eixo | — (sempre regular) |
+| Elipse | caixa | círculo |
 
 - **2** alterna o uso do ponto inicial como centro da forma (na reta, como ponto médio). As formas não usam mais Shift ou Alt como modificadores.
 - **Preencher · 3** alterna entre contorno e forma preenchida. A reta é sempre contorno.
@@ -332,3 +332,13 @@ O zoom de 100% passa para **0**. Shift e Alt deixam de alterar a geometria das f
 As formas também respeitam as subcamadas: Ctrl direciona ao esboço, Shift à pintura e Tab à sombra; Alt continua como conta-gotas. Esses modos não alteram proporção nem centro. Esc antes de começar permite apagar com uma forma; durante uma prévia, Esc cancela o arrasto.
 
 [Contribuidores](CONTRIBUTORS.md).
+
+## Balde e seleção
+
+Segure **A** com o pincel ou a borracha e clique: o balde preenche ou apaga uma região contígua da **subcamada em uso**. Os limites são lidos dessa mesma subcamada: traço normalmente, pintura com Shift, sombra com Tab, esboço com Ctrl. Cor, opacidade e seleção são respeitadas. Um preenchimento gera uma operação de desfazer; Esc cancela uma operação grande antes de aplicar a tinta. Soltar A restaura a ferramenta anterior.
+
+Segure **S** e desenhe para selecionar. A área selecionada recebe uma sobreposição azul-ciano, sem alterar o desenho; o início fica marcado por um círculo amarelo. Volte ao início e solte para fechar o contorno e incluir o interior. **Dois toques ou duplo clique com S pressionado usam a varinha mágica:** acrescentam a região contígua da cor tocada na subcamada em uso. Esc junto de S permite subtrair seleção.
+
+Enquanto S estiver pressionado, **1 limpa a seleção** e **2 seleciona tudo**, conforme a barra de contexto. Ao soltar S, a seleção continua limitando pincel, borracha, formas e balde. A seleção é independente por quadro e compartilhada pelas camadas desse quadro. É uma ferramenta da sessão: não altera o estado salvo, não aparece em PNG/onion skin e não é gravada no `.tdraw`.
+
+Os modos temporários não se ativam enquanto você digita em campos ou usa diálogos. Ctrl+S continua salvando o projeto. As letras L, R, Q, D, T, C e O foram liberadas; a escolha das formas ocorre pelos botões.

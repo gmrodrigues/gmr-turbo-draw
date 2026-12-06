@@ -211,11 +211,13 @@ func run() -> void:
 	app.size_input.value = 4
 	app.color_button.color = Color.RED
 	app.color_button.color_changed.emit(Color.RED)
-	await key(KEY_R)
-	check(canvas.shape_kind == Shape.Kind.RECTANGLE and app.shape_buttons[Shape.Kind.RECTANGLE].button_pressed and not app.brush_button.button_pressed, "R seleciona retângulo e mostra estado na paleta")
+	app.shape_buttons[Shape.Kind.RECTANGLE].pressed.emit()
+	await process_frame
+	check(canvas.shape_kind == Shape.Kind.RECTANGLE and app.shape_buttons[Shape.Kind.RECTANGLE].button_pressed and not app.brush_button.button_pressed, "Botão seleciona retângulo e mostra estado na paleta")
 	app.shape_buttons[Shape.Kind.ELLIPSE].pressed.emit()
 	check(canvas.shape_kind == Shape.Kind.ELLIPSE and not app.shape_buttons[Shape.Kind.RECTANGLE].button_pressed, "Botão da paleta seleciona forma")
-	await key(KEY_R)
+	app.shape_buttons[Shape.Kind.RECTANGLE].pressed.emit()
+	await process_frame
 	pointer(Vector2(50, 50), true)
 	pointer(Vector2(150, 120), null)
 	check(canvas.shaping and active.tiles.is_empty() and active.undo_stack.is_empty(), "Prévia acompanha o arrasto sem alterar pixels")
@@ -232,25 +234,30 @@ func run() -> void:
 	canvas.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	pointer(Vector2(260, 90), false)
 	check(not canvas.shaping and active.undo_stack.size() == 1, "Perda de foco cancela a forma")
-	await key(KEY_Q)
+	app.shape_buttons[Shape.Kind.SQUARE].pressed.emit()
+	await process_frame
 	drag(Vector2(200, 50), Vector2(260, 70))
 	check(active.get_pixel(Vector2i(230, 110)).a > 0.99, "Quadrado usa o maior lado do arrasto")
-	await key(KEY_O)
+	app.shape_buttons[Shape.Kind.ELLIPSE].pressed.emit()
+	await process_frame
 	await key(KEY_1)
 	drag(Vector2(300, 60), Vector2(360, 80))
 	await key(KEY_1)
 	check(active.get_pixel(Vector2i(330, 120)).a > 0.99, "1 torna a elipse um círculo")
-	await key(KEY_C)
+	app.shape_buttons[Shape.Kind.CIRCLE].pressed.emit()
+	await process_frame
 	await key(KEY_2)
 	drag(Vector2(420, 80), Vector2(450, 80))
 	await key(KEY_2)
 	check(active.get_pixel(Vector2i(420, 50)).a > 0.99 and active.get_pixel(Vector2i(420, 80)).a == 0, "2 desenha o círculo a partir do centro")
 	await key(KEY_3)
 	check(app.fill_input.button_pressed and canvas.shape_filled, "3 liga o preenchimento")
-	await key(KEY_T)
+	app.shape_buttons[Shape.Kind.TRIANGLE].pressed.emit()
+	await process_frame
 	drag(Vector2(40, 150), Vector2(120, 220))
 	check(active.get_pixel(Vector2i(80, 200)).a > 0.99, "Triângulo preenchido pela interface")
-	await key(KEY_D)
+	app.shape_buttons[Shape.Kind.RHOMBUS].pressed.emit()
+	await process_frame
 	drag(Vector2(150, 150), Vector2(230, 220))
 	check(active.get_pixel(Vector2i(190, 185)).a > 0.99 and active.get_pixel(Vector2i(155, 155)).a == 0, "Losango preenchido pela interface")
 	await key(KEY_3)
@@ -270,7 +277,8 @@ func run() -> void:
 	check(active.grid.visible and app.grid_visible_input.button_pressed and active.is_modified(), "4 mostra a grade e marca o projeto")
 	await key(KEY_2 if app.canvas.shape_kind < 0 else KEY_5)
 	check(active.grid.magnet and app.grid_magnet_input.button_pressed, "5 liga o ímã")
-	await key(KEY_L)
+	app.shape_buttons[Shape.Kind.LINE].pressed.emit()
+	await process_frame
 	app.size_input.value = 20
 	drag(Vector2(52, 302), Vector2(148, 298))
 	check(active.get_pixel(Vector2i(100, 288)).a > 0.99 and active.get_pixel(Vector2i(100, 299)).a == 0, "Ímã encaixa início e fim da reta na grade cartesiana")
@@ -296,7 +304,8 @@ func run() -> void:
 	await capture("m6-polar.png")
 	app.grid_mode_input.select(0)
 	app.grid_mode_input.item_selected.emit(0)
-	await key(KEY_R)
+	app.shape_buttons[Shape.Kind.RECTANGLE].pressed.emit()
+	await process_frame
 	await capture("m6-editor.png")
 	await resize_window(Vector2i(960, 640))
 	app.canvas.fit_document()
