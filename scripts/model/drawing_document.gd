@@ -177,6 +177,8 @@ func _tile_sources(key: Vector2i, frame_id: int, include_sketches: bool, force_s
 				var plane: Dictionary = layer.plane_tiles(kind)
 				if plane.has(key):
 					sources.append({"kind": kind, "image": plane[key], "opacity": layer.opacity, "tint": null})
+	# Reference sketches are a top overlay, independent of the artwork stack.
+	for layer in _frame_layers(frame_id):
 		if include_sketches and sketch_is_visible(layer, force_sketches) and layer.sketch_tiles.has(key):
 			sources.append({"kind": "sketch", "image": layer.sketch_tiles[key], "opacity": maxf(0.9, layer.sketch_opacity) if force_sketches else layer.sketch_opacity, "tint": sketch_color_for_layer(layer, frame_id)})
 	return sources

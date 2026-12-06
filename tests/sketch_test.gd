@@ -68,7 +68,7 @@ func run() -> void:
 	check(upper.sketch_visible, "Nova camada inicia com esboço visível")
 	upper.sketch_visible = false
 	paint(document, Vector2(40, 40), Vector2(40, 40), Color.GREEN, 20)
-	check(composed(document, Vector2i(40, 40)).g > 0.99, "Camada superior cobre esboço da inferior")
+	check(same_color(composed(document, Vector2i(40, 40)), Color.GREEN.blend(tint_color(document, 0.25, false))), "Esboço inferior permanece no topo acima da arte superior")
 	draft(document, Vector2(100, 40), Color.BLUE)
 	check(not upper.sketch_visible and composed(document, Vector2i(100, 40)).a == 0, "Preferência individual é independente por camada")
 	document.set_all_sketches_visible(true)

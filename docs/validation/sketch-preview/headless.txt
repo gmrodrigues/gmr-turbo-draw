@@ -1,0 +1,852 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Inicialização sem documento
+PASS Salvar disponível após M3
+PASS Ferramentas disponíveis após M2
+PASS Área central utilizável
+PASS Ctrl+N abre diálogo
+PASS Foco inicial na largura
+PASS Rejeita largura:
+PASS Rejeita largura: abc
+PASS Rejeita largura: 0
+PASS Rejeita largura: -1
+PASS Rejeita largura: 8193
+PASS Rejeita largura: 1.5
+PASS Rejeita largura: 999999999999999999999999999
+PASS Rejeita altura: 0
+PASS Rejeita altura: -1
+PASS Rejeita altura: 8193
+PASS Rejeita altura: abc
+PASS Rejeita altura:
+PASS Aceita extremos 1 e 8192
+PASS Esc cancela sem criar documento
+PASS Tab navega para altura
+PASS Enter cria documento e fecha diálogo
+PASS Documento tem dimensões solicitadas
+PASS Roda aumenta zoom pela entrada da interface
+PASS Roda mantém coordenada do documento sob cursor
+PASS Limite superior 1600%
+PASS Limite inferior 5%
+PASS F ativa ajustar à janela
+PASS Arrastar com meio desloca visualização
+PASS Soltar botão encerra pan
+PASS Espaço inicia prévia
+PASS Espaço para prévia
+PASS Espaço não desloca visualização
+PASS Navegação preserva documento
+PASS 0 retorna a 100%
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Layout mínimo 960×640 mantém tela útil
+PASS Ajuste acompanha resize
+PASS 100% funciona após resize
+PASS Erro de novo documento preserva documento atual
+PASS Novo documento substitui página vazia
+PASS Cria página nos limites de dimensão
+PASS Enquadramento de página extrema é finito
+RESULT: 44 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Documento novo não aloca imagem inteira
+PASS Cor e opacidade no centro do traço
+PASS Movimento rápido sem buracos entre amostras
+PASS Diâmetro respeitado fora do pincel
+PASS Um traço rápido cria uma operação
+PASS Opacidade uniforme independe da frequência de eventos
+PASS Borracha parcial reduz alfa
+PASS Borracha não pinta fundo branco
+PASS Borracha total restaura transparência
+PASS Desfazer borracha restaura alfa anterior
+PASS Refazer borracha restaura remoção
+PASS Traços distintos compõem cores e alfa
+PASS Traço contínuo cruza limite entre blocos
+PASS Traço enorme recortado nas bordas
+PASS Nenhum pixel gravado fora da página, inclusive último bloco parcial
+PASS Traço inteiramente externo não aloca pixels nem histórico
+PASS Apagar vazio é operação sem alteração
+PASS Opacidade zero não altera documento
+PASS Clique curto produz ponto
+PASS Desfazer primeiro traço libera os blocos
+PASS Refazer restaura exatamente o ponto
+PASS Nova edição elimina futuro descartado
+PASS Histórico limitado a 50 traços
+PASS Memória do histórico respeita orçamento
+PASS Desfazer para no limite disponível
+PASS Refazer para no último estado
+PASS Traço maior que orçamento não mantém histórico acima de 64 MiB
+PASS Pressão varia o tamanho
+PASS Pressão varia a opacidade
+PASS Pressão desligada usa tamanho completo
+PASS Sessão comum não grava telemetria
+PASS Controles de cor, tamanho e opacidade chegam ao traço via eventos
+PASS Gesto inteiro atualiza um item e botão Desfazer
+PASS Ctrl+Z desfaz via interface
+PASS Ctrl+Y refaz via interface
+PASS Ctrl+Shift+Z também refaz
+PASS E seleciona borracha
+PASS Borracha selecionada remove pixels por evento
+PASS Botão Desfazer restaura traço
+PASS B seleciona pincel
+PASS Nova edição via interface descarta redo
+PASS Pan com meio não cria traço
+PASS Perda de foco encerra um único traço
+PASS Soltar após interrupção não duplica histórico
+PASS Clicar em ferramenta não desenha
+PASS Traço termina além da tela e respeita borda da página
+PASS Pressão sintética do Godot controla diâmetro
+PASS Pressão sintética do Godot controla opacidade
+PASS Desligar pressão ignora força sintética
+PASS Ponta invertida usa borracha sem mudar ferramenta selecionada
+PASS Botão lateral mapeado para direito permite apagar temporariamente
+PASS Diagnóstico apresenta inclinação fornecida pelo sistema
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Interface M2 cabe em 960×640
+RESULT M2: 55 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Documento sempre conserva a última camada
+PASS Documento novo começa sem alteração
+PASS Traço marca documento alterado
+PASS Salvar marca estado como limpo
+PASS Composição respeita ordem e alfa das camadas
+PASS Pincel afeta somente camada ativa
+PASS Borracha na camada superior revela a inferior
+PASS Borracha não destrói camada inferior
+PASS Desfazer restaura apenas os pixels da camada alvo
+PASS Ocultar retira camada da composição
+PASS Ocultar preserva pixels
+PASS Desenho em camada oculta é bloqueado sem histórico
+PASS Desfazer visibilidade restaura camada
+PASS Opacidade da camada modula composição
+PASS Opacidade não modifica pixels originais
+PASS Opacidade participa do histórico
+PASS Reordenar muda resultado da composição
+PASS Desfazer restaura ordem
+PASS Renomear aceita Unicode e remove espaços externos
+PASS Nome vazio é recusado
+PASS Nome anterior restaurado pelo histórico
+PASS Refazer restaura novo nome
+PASS Excluir seleciona uma camada remanescente
+PASS Desfazer exclusão restaura camada e pixels
+PASS Undo de traço usa ID original mesmo com outra camada selecionada
+PASS Desfazer criação remove a camada
+PASS Refazer criação e traço preserva identidade e pixels
+PASS Undo até estado salvo remove marca de alteração
+PASS Redo após estado salvo recoloca marca de alteração
+PASS Projeto .tdraw é gravado com sucesso:
+PASS Projeto salvo é reaberto:
+PASS Ida e volta preserva dimensões, ordem, nomes, IDs, visibilidade, opacidade, camada ativa e pixels
+PASS Projeto aberto começa limpo sem histórico de sessão
+PASS Novos IDs não colidem após reabrir
+PASS Falha de verificação não publica gravação inválida
+PASS Falha de verificação preserva arquivo anterior no mesmo caminho
+PASS Pasta inexistente retorna falha de gravação
+PASS Falha em outro destino preserva arquivo existente
+PASS Falha no rename preserva diretório e remove temporário
+PASS Composição exportada como PNG
+PASS PNG reaberto tem dimensões exatas
+PASS PNG exportado coincide pixel a pixel com composição
+PASS Exportação conserva transparência e ignora camada oculta
+PASS PNG maior que documento pode ser importado
+PASS Importação conserva nome, cor e alfa no canto superior esquerdo
+PASS Importação recorta excesso sem alterar dimensões
+PASS Importação é uma operação de desfazer
+PASS Refazer restaura camada importada
+PASS PNG ausente retorna erro
+PASS Exportação em pasta ausente retorna erro
+PASS Última camada com desenho não pode ser excluída
+PASS Limite de 128 camadas é aplicado sem perder conteúdo
+PASS Versão desconhecida é recusada
+PASS Recusa dimensão inválida width=0
+PASS Recusa dimensão inválida width=-1
+PASS Recusa dimensão inválida width=8193
+PASS Recusa dimensão inválida width=1.5
+PASS Recusa dimensão inválida width=70
+PASS Recusa dimensão inválida width=<null>
+PASS Recusa dimensão inválida height=0
+PASS Recusa dimensão inválida height=-1
+PASS Recusa dimensão inválida height=8193
+PASS Recusa dimensão inválida height=1.5
+PASS Recusa dimensão inválida height=70
+PASS Recusa dimensão inválida height=<null>
+PASS Recusa metadado de camada inválido: id
+PASS Recusa metadado de camada inválido: name
+PASS Recusa metadado de camada inválido: visible
+PASS Recusa metadado de camada inválido: opacity
+PASS Recusa metadado de camada inválido: tiles
+PASS Recusa projeto sem camadas
+PASS Recusa camada ativa inexistente
+PASS Recusa IDs de camada duplicados
+PASS Recusa caminho de bloco fora do formato
+PASS Recusa bloco referenciado ausente
+PASS Recusa conteúdo extra não declarado
+PASS Recusa arquivo truncado antes da leitura ZIP
+PASS Recusa PNG inválido antes de decodificar
+PASS Botão + cria camada e atualiza lista
+PASS Nome da camada é editável no painel
+PASS Painel avisa que camada oculta não recebe desenho
+PASS Eventos de desenho em camada oculta não alteram histórico
+PASS Controle da camada ajusta opacidade
+PASS Botão para baixo reordena camada
+PASS Botão para cima reordena camada
+PASS Documento alterado aparece com asterisco
+PASS Novo documento solicita decisão antes de substituir desenho
+PASS Cancelar preserva documento e alteração
+PASS Ctrl+S abre seletor para projeto sem caminho
+PASS Cancelar seletor não salva nem perde desenho
+PASS Confirmação no seletor salva projeto e limpa a marca de alteração
+PASS Caminho e título atualizados após salvar
+PASS Falha de gravação apresenta erro
+PASS Falha de gravação preserva documento, caminho e estado alterado
+PASS Arquivo inválido exibe erro sem substituir documento
+PASS Importação inválida exibe erro sem alterar desenho
+PASS Erro de exportação mantém documento atual
+PASS Seletor de exportação grava PNG no caminho escolhido
+PASS Arquivo PNG existente exige confirmação antes da escrita
+PASS Cancelar sobrescrita preserva PNG anterior
+PASS Abrir projeto válido pede decisão antes de trocar documento alterado
+PASS Cancelar abertura mantém documento
+PASS Salvar antes de abrir executa troca somente após sucesso
+PASS Salvar antes de abrir persiste todas as alterações anteriores
+PASS Abrir sem alterações restaura projeto editável
+PASS Descartar libera diálogo de novo documento
+PASS Fechar janela solicita decisão para documento alterado
+PASS Cancelar fechamento mantém janela e documento
+PASS Descartar permite continuar fechamento
+PASS Salvar antes de novo documento pede caminho quando necessário
+PASS Cancelar Salvar como impede substituição pendente
+PASS Falhar ao salvar impede substituição pendente
+PASS Seletor de importação adiciona PNG como camada ativa
+PASS Importação pela interface preserva pixels
+PASS Undo pela interface remove importação inteira
+PASS Redo pela interface restaura importação inteira
+PASS Seleção na lista usa ordem inversa do modelo
+PASS Selecionar topo ativa camada superior
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Interface com camadas mantém área útil em 960×640
+RESULT M3: 121 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Documento conserva o último quadro
+PASS Duplicação cria quadro com camadas próprias
+PASS Duplicação preserva metadados e atribui IDs independentes
+PASS Duplicação preserva duração e pixels
+PASS Editar duplicado altera somente a cópia
+PASS Pixels do quadro original permanecem intactos
+PASS Undo do traço usa quadro alvo mesmo com outro selecionado
+PASS Redo restaura edição no quadro duplicado
+PASS Quadro novo preserva estrutura de camadas
+PASS Quadro novo começa sem pixels
+PASS Mover último quadro para depois é operação sem alteração
+PASS Reordenar quadro muda timeline
+PASS Undo restaura ordem dos quadros
+PASS Excluir quadro seleciona vizinho remanescente
+PASS Undo restaura quadro excluído e seleção
+PASS Redo repete exclusão de quadro
+PASS Mover primeiro quadro para antes não altera histórico
+PASS Duração do quadro é editável
+PASS Duração participa do histórico
+PASS Selecionar quadro não marca conteúdo alterado
+PASS Projeto animado v2 é salvo
+PASS Projeto animado v2 é reaberto
+PASS Ida e volta preserva quadros, ordem, duração, FPS, loop, camadas e pixels
+PASS IDs de novos quadros não colidem após abertura
+PASS Manifesto declara versão atual e todos os quadros
+PASS Arquivo v1 da M3 abre como um quadro a 12 FPS
+PASS Migração v1 preserva pixels originais
+PASS Recusa metadado de animação inválido: fps
+PASS Recusa metadado de animação inválido: active_frame_id
+PASS Recusa metadado de animação inválido: frames
+PASS Recusa duração inválida: 0
+PASS Recusa duração inválida: -1
+PASS Recusa duração inválida: 601
+PASS Recusa duração inválida: 1.5
+PASS Recusa duração inválida: 2
+PASS Recusa duração inválida: <null>
+PASS Recusa IDs de quadro duplicados
+PASS Limite de 240 quadros é aplicado
+PASS Preview começa no quadro selecionado
+PASS Primeiro quadro permanece até completar 1/FPS
+PASS Relógio avança exatamente na primeira fronteira
+PASS Quadro de duração dupla permanece duas exposições
+PASS Relógio avança para terceiro após duração dupla
+PASS Último quadro mantém sua duração completa
+PASS Sem loop termina e preserva seleção de edição
+PASS Loop retorna ao primeiro quadro após ciclo completo
+PASS Atraso grande usa tempo acumulado sem perder duração
+PASS Preview pode começar no meio da timeline
+PASS Início no meio respeita tempo restante
+PASS Reprodução e parada não editam o documento
+PASS Timeline apresenta ordem e seleção de quadros
+PASS Controles ligam onion skin com opacidade ajustável
+PASS Onion skin não muda pixels nem estado salvo
+PASS Preview bloqueia edição e controles de camada
+PASS Controles de edição ficam indisponíveis e Parar permanece acessível
+PASS Traço, undo e camada não editam durante preview
+PASS Preview atualiza quadro exibido na tela
+PASS Preview não troca seleção de edição
+PASS Selecionar quadro encerra preview e volta à edição
+PASS Botão Duplicar insere quadro na timeline
+PASS Undo da interface desfaz duplicação inteira
+PASS Controles ajustam duração e FPS persistentes
+PASS Undo restaura duração e FPS
+PASS Abrir ação de arquivo para preview antes do seletor
+PASS PNG do quadro pode ser exportado com onion habilitado
+PASS PNG do quadro exclui onion skin
+PASS Sequência PNG completa é exportada
+PASS Manifesto inclui FPS, dimensões e todos os quadros
+PASS Sequência reconstruída coincide com pixels, ordem e exposições da reprodução
+PASS Sequência também exclui ghosts de quadros vizinhos
+PASS Destino existente exige confirmação
+PASS Falha intermediária identifica quadro que não foi gravado
+PASS Falha parcial preserva sequência anterior
+PASS Falha parcial remove staging incompleto
+PASS Substituição confirmada publica sequência completa
+PASS Pasta com arquivos externos não é apagada
+PASS Pasta pai ausente retorna erro sem exportação parcial
+PASS Interface informa confirmação de substituição da sequência
+PASS Cancelar substituição mantém sequência
+PASS Seletor de pasta abre nome da sequência
+PASS Confirmação da interface exporta sequência numerada
+PASS Falha de exportação é mostrada sem perder documento
+PASS Relógio real avança preview durante processamento do Godot
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Timeline mantém área de desenho útil em 960×640
+RESULT M4: 86 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Novo documento inicia com ambas as opções de esboço marcadas
+PASS Esboço mantém pixels finais intactos
+PASS Esboço participa de alterações e orçamento do histórico
+PASS Esboço oculto não aparece normalmente
+PASS Override mostra esboço oculto
+PASS Undo remove somente esboço
+PASS Redo restaura esboço
+PASS Visibilidade individual mostra o esboço
+PASS Visibilidade individual tem undo
+PASS Esboço é composto acima da própria camada
+PASS Nova camada inicia com esboço visível
+PASS Esboço inferior permanece no topo acima da arte superior
+PASS Preferência individual é independente por camada
+PASS Exibir todos sobrepõe preferências sem alterá-las
+PASS Undo global preserva preferências individuais
+PASS Ctrl pode esboçar e mostrar esboço de camada final oculta
+PASS Borracha de esboço remove só o esboço
+PASS Undo da borracha restaura esboço
+PASS Duplicação copia esboços
+PASS Pixels de esboço duplicados são independentes
+PASS Undo mantém quadro e canal alvo mesmo após seleção
+PASS Excluir/restaurar camada conserva esboço
+PASS Excluir/restaurar quadro conserva esboço
+PASS Quadro vazio não herda pixels de esboço
+PASS Projeto salva esboços de vários quadros/camadas
+PASS Reabertura preserva esboços e preferências byte a byte
+PASS Escrita declara versão 6 para evitar perda em leitores antigos
+PASS Recusa visibilidade de esboço inválida
+PASS Recusa caminho de esboço fora do formato
+PASS Recusa preferência global inválida
+PASS Projeto v2 abre com canal de esboço vazio
+PASS Projeto v1 continua abrindo
+PASS PNG exporta mesmo com todos os esboços visíveis
+PASS PNG não inclui esboços
+PASS Sequência exporta projetos com esboços
+PASS Sequência inteira contém apenas desenhos finais
+PASS Esboço preserva pressão na opacidade
+PASS Esboço preserva pressão no tamanho
+PASS Limite total de blocos inclui canal final e esboço
+PASS Excesso de blocos não publica arquivo parcial
+PASS Esboço nas bordas preserva recorte e PNGs parciais
+PASS Interface inicia com as duas caixas de esboço marcadas
+PASS Checkboxes estão imediatamente abaixo de Camada visível
+PASS Ctrl e ponteiro reais desenham no esboço
+PASS Ctrl é override temporário, não altera checkboxes
+PASS Soltar Ctrl oculta esboços e limpa texturas temporárias
+PASS Checkbox individual altera camada ativa
+PASS Checkbox global ativa todos os esboços
+PASS Sem Ctrl desenha somente pixels finais
+PASS Ctrl com borracha preserva desenho final
+PASS Pressionar Ctrl durante traço muda destino sem pintar original
+PASS Soltar Ctrl durante traço volta ao desenho final
+PASS Perda de foco remove override Ctrl e encerra gesto
+PASS Entrada Ctrl pode esboçar camada final oculta
+PASS Entrada Ctrl respeita camada ativa
+PASS Entrada Ctrl respeita quadro ativo
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Controles preservam área útil na janela mínima
+PASS Esboço inicia com opacidade 25%
+PASS Opacidade normal respeita 0%
+PASS Ctrl usa max(90%, 0%)
+PASS Opacidade normal respeita 25%
+PASS Ctrl usa max(90%, 25%)
+PASS Opacidade normal respeita 90%
+PASS Ctrl usa max(90%, 90%)
+PASS Opacidade normal respeita 95%
+PASS Ctrl usa max(90%, 95%)
+PASS Opacidade normal respeita 100%
+PASS Ctrl usa max(90%, 100%)
+PASS Opacidade de exibição não altera pixels do esboço
+PASS Opacidade de esboço tem undo
+PASS Opacidade de esboço tem redo
+PASS Duplicação preserva opacidade do esboço
+PASS Opacidade de cópia é independente
+PASS Salva opacidades de esboço por quadro
+PASS Reabre todas as opacidades do esboço
+PASS Recusa opacidade de esboço inválida: -0.1
+PASS Recusa opacidade de esboço inválida: 1.1
+PASS Recusa opacidade de esboço inválida: 95
+PASS Recusa opacidade de esboço inválida: true
+PASS Projetos v3 anteriores sem opacidade usam 25%
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Controle ajusta opacidade da camada ativa
+PASS Ctrl não altera o valor configurado no controle
+PASS Medidor mostra reforço temporário em 90%
+PASS Soltar Ctrl oculta indicador temporário
+PASS Medidor preserva valor acima de 90%
+PASS Soltar Ctrl mantém preferência em 95%
+PASS Cor padrão do esboço atual é azul-claro vivo
+PASS Cor padrão dos demais é laranja-claro vivo
+PASS Esboço não ativo usa cor dos outros
+PASS Esboço ativo usa azul com alfa preservado
+PASS Selecionar outra camada troca os papéis das cores
+PASS Ctrl usa cor atual escolhida e opacidade 90%
+PASS Ctrl usa cor dos demais escolhida
+PASS Seletores não alteram os pixels do esboço
+PASS Undo restaura cor anterior dos outros esboços
+PASS Redo restaura cor escolhida
+PASS Cores acompanham navegação e duplicação de quadros
+PASS Salva cores de visualização
+PASS Reabre cores, preferências e pixels
+PASS Recusa cor de esboço inválida: xyzxyz
+PASS Recusa cor de esboço inválida: #123456
+PASS Recusa cor de esboço inválida: 12345
+PASS Recusa cor de esboço inválida: 12345678
+PASS Recusa cor de esboço inválida: -12345
+PASS Recusa cor de esboço inválida: +12345
+PASS Recusa cor de esboço inválida: 12 345
+PASS Recusa cor de esboço inválida: 12
+PASS Recusa cor de esboço inválida: true
+PASS Projeto v3 anterior recebe cores padrão
+PASS Tingimento preserva alfa parcial e opacidade normal/Ctrl
+PASS Cores de referência não aparecem no PNG final
+PASS Sequência exclui os esboços de cores escolhidas
+PASS Dois seletores de cor estão no painel de esboço
+PASS Seletores preservam controle separado da opacidade
+PASS Seletores atualizam as duas cores pela interface
+PASS Painel reflete a cor selecionada
+PASS Seletores seguem bloqueio de edição durante prévia
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Seletores mantêm área de desenho na janela mínima
+RESULT SKETCH: 122 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Esc ativa borracha temporária e preserva pincel selecionado
+PASS Esc destaca botão Borracha
+PASS Esc apaga pixels finais com eventos de ponteiro
+PASS Soltar Esc retorna ao pincel anterior
+PASS Undo restaura trecho apagado por Esc
+PASS Redo reaplica borracha temporária
+PASS Após soltar Esc volta a desenhar
+PASS Se borracha já estava selecionada, soltar Esc a preserva
+PASS Ctrl prepara esboço para testar borracha
+PASS Ctrl+Esc apaga só esboço e preserva desenho final
+PASS Soltar Esc mantendo Ctrl retorna ao pincel de esboço
+PASS Ctrl continua desenhando esboço após soltar Esc
+PASS Esc alterna borracha e pincel durante o mesmo gesto
+PASS Perda de foco remove Esc e restaura destaque da ferramenta
+PASS Esc sem desenho não modifica documento ou histórico
+PASS Espaço inicia animação e bloqueia edição
+PASS Repetição de Espaço não alterna a prévia
+PASS Espaço para animação e restaura edição
+PASS Atalho de reprodução não pinta nem cria histórico
+PASS Espaço inicia mesmo com botão Pincel focado
+PASS Espaço para mesmo com botão focado
+PASS Espaço não reproduz enquanto digita nome de camada
+PASS Espaço não dispara reprodução no diálogo Novo
+PASS Espaço não dispara reprodução no seletor de cor
+PASS Espaço volta a funcionar após fechar diálogo
+RESULT SHORTCUTS: 26 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Pintura posterior permanece abaixo do traço
+PASS Pintura cobre área maior que o traço
+PASS Traço e pintura guardados separadamente
+PASS Sombra preserva o traço da própria camada
+PASS Sombra preta aplica valor zero na pintura
+PASS Exportação usa mesma sombra que consulta de pixel
+PASS Undo remove somente máscara de sombra
+PASS Redo restaura sombra na pintura
+PASS Borracha da sombra restaura arte original
+PASS Tom branco aplica brilho com valor um
+PASS Sombra não cria pixels em área transparente
+PASS Exportar somente máscara de sombra mantém transparência sem erro
+PASS Sombra afeta também camadas inferiores
+PASS Sombra preserva seus traços
+PASS Sombra superior preserva traço inferior
+PASS Pintura superior continua cobrindo traço inferior
+PASS Arte acima da sombra não é afetada
+PASS Sombra preserva contribuição das bordas semitransparentes do traço
+PASS Composição e conta-gotas concordam nas bordas semitransparentes
+PASS Pintura com 25% de pressão permite traço fino de 5px
+PASS Pressão leve de 10% produz ponta mínima precisa
+PASS Meia pressão mantém diâmetro controlado de 20px
+PASS 75% de pressão amplia gradualmente para 45px
+PASS Pressão máxima mantém área ampla de 80px
+PASS Gesto contínuo cresce de fino para amplo com a pressão
+PASS Salva e reabre formato v5:
+PASS Persistência preserva subcamadas e composição
+PASS Duplicação de quadro copia pintura e sombra
+PASS Cópia de pintura é independente
+PASS Shift direciona gesto real à pintura
+PASS Soltar Shift restaura traço
+PASS Tab direciona gesto real à sombra
+PASS Soltar modificadores restaura modo padrão
+PASS Perda de foco limpa modos temporários
+PASS Tab tem prioridade sobre Shift
+PASS Ctrl mantém prioridade de esboço sobre pintura e sombra
+RESULT PLANES: 37 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Guia cabe na janela mínima
+PASS Ajuda abre guia básico
+PASS Guia inclui autor, ano e dedicação aos filhos
+PASS Guia ensina todos os modificadores
+PASS F1 reabre ajuda
+PASS Tutorial cabe na janela mínima
+PASS Tutorial abre folha independente do documento
+PASS Tutorial começa no esboço e exige prática
+PASS Não avança sem fazer exercício
+PASS Modo errado não libera etapa de esboço
+PASS Gesto correto libera etapa: sketch
+PASS Gesto correto libera etapa: line
+PASS Gesto correto libera etapa: paint
+PASS Gesto correto libera etapa: shadow
+PASS Conclusão retorna ao guia
+PASS Tutorial preserva desenho, histórico e caminho do projeto
+PASS Reiniciar tutorial cria treino vazio
+PASS Sair do tutorial preserva documento original
+RESULT GUIDE: 19 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS K-means ignora documento transparente
+PASS K-means encontra cores e ordena pela cobertura
+PASS K-means determinístico sem mudança aleatória de paleta
+PASS Clusters excluem camadas ocultas e esboços
+PASS Traços, sombra e esboço não alteram dominantes da pintura
+PASS Sem pintura não há cores dominantes
+PASS Alt ativa conta-gotas e lupa, sem borracha
+PASS Conta-gotas sincroniza pincel e seletor de cor
+PASS Última cor escolhida ocupa primeiro slot
+PASS Escolher cor não pinta, apaga ou cria histórico de desenho
+PASS Lupa usa amostra de 48x32 pixels
+PASS Lupa amplia a amostra em exatamente 4x
+PASS Lupa fica no painel direito fora da área de desenho
+PASS Transparência não substitui a última cor válida
+PASS Soltar Alt desativa conta-gotas e oculta lupa
+PASS Esc apaga temporariamente sem mudar ferramenta selecionada
+PASS Soltar Esc restaura pincel
+PASS Paleta mostra última cor e clusters significativos
+PASS Clicar em cluster escolhe cor e atualiza último slot
+PASS Salva projeto com última cor escolhida
+PASS Reabre a última cor escolhida
+PASS Validação rejeita cor persistida inválida
+PASS Projetos anteriores sem última cor continuam aceitos:
+PASS Esc em diálogo cancela sem ativar borracha
+PASS Perda de foco limpa conta-gotas e lupa
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Paleta mantém área útil na janela mínima
+PASS Pintura, borracha e sombra têm mesma resposta de tamanho a 10%
+PASS Pintura, borracha e sombra têm mesma resposta de tamanho a 25%
+PASS Pintura, borracha e sombra têm mesma resposta de tamanho a 50%
+PASS Pintura, borracha e sombra têm mesma resposta de tamanho a 75%
+PASS Pintura, borracha e sombra têm mesma resposta de tamanho a 100%
+PASS Pressão leve mantém precisão fora dos 5px: erase
+PASS Pressão alta alcança área ampla de 80px: erase
+PASS Pressão leve mantém precisão fora dos 5px: shadow
+PASS Pressão alta alcança área ampla de 80px: shadow
+PASS Pressão zero ao levantar não cria bolinha com tamanho máximo
+PASS Correção de soltura mantém o corpo do traço
+PASS Hover sem contato encerra gesto sem prolongar tinta
+PASS Mouse sem pressão continua desenhando normalmente
+PASS Sombra aplica valor alvo exato em vez de média
+PASS Tom amostrado em sombra produz mesmo valor sobre outra cor
+PASS Valor exato conserva o matiz da arte abaixo
+PASS Reaplicar tom amostrado não escurece novamente
+PASS Opacidade parcial mistura valor alvo e preserva transparência
+RESULT PICKER: 46 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Retângulo usa a caixa do arrasto em qualquer direção
+PASS Quadrado é sempre regular pelo maior lado
+PASS Losango liga os pontos médios da caixa
+PASS Shift deixa o losango com diagonais iguais
+PASS Triângulo isósceles com vértice superior central
+PASS Shift produz triângulo equilátero
+PASS Círculo com Alt usa o início como centro e raio pelo maior eixo
+PASS Elipse inscrita na caixa
+PASS Shift prende a reta em múltiplos de 45° mantendo o comprimento
+PASS Reta próxima da diagonal encaixa em 45°
+PASS Alt desenha a reta a partir do centro
+PASS Retângulo é desenhado
+PASS Forma inteira é uma operação de histórico
+PASS Contorno respeita cor e opacidade
+PASS Vértice não acumula opacidade
+PASS Contorno mantém interior transparente
+PASS Desfazer forma remove seus pixels
+PASS Refazer forma restaura pixels
+PASS Preenchimento cobre exatamente a caixa
+PASS Círculo preenchido cobre o centro e para no raio
+PASS Borda do preenchimento tem antialiasing
+PASS Forma com borracha apaga somente sua área
+PASS Reta produz pixels e uma operação
+PASS Retângulo produz pixels e uma operação
+PASS Quadrado produz pixels e uma operação
+PASS Losango produz pixels e uma operação
+PASS Triângulo produz pixels e uma operação
+PASS Círculo produz pixels e uma operação
+PASS Elipse produz pixels e uma operação
+PASS Forma afeta somente a camada ativa
+PASS Camada oculta não recebe forma
+PASS Clique sem arrasto não cria forma
+PASS Formas além da página são recortadas, inclusive no último bloco
+PASS Forma inteiramente externa não altera documento
+PASS Ímã cartesiano encaixa na interseção mais próxima
+PASS Coordenadas cartesianas partem da origem com Y para cima
+PASS Ímã polar encaixa raio e ângulo
+PASS Ímã polar perto da origem encaixa na origem
+PASS Coordenadas polares em raio e graus anti-horários
+PASS Modo inválido é recusado sem alterar a grade
+PASS Espaçamento inválido é recusado
+PASS Origem fora da página é recusada
+PASS Origem padrão fica no centro da página
+PASS Alterar grade marca projeto alterado sem entrar no histórico
+PASS Repetir o mesmo valor não marca alteração
+PASS Valor inválido na grade não altera documento
+PASS Projeto com grade é salvo
+PASS Reabrir preserva sistema, ímã, origem e passos da grade
+PASS Reabrir preserva pixels das formas e começa sem alterações
+PASS Manifesto grava versão atual com objeto grid
+PASS Projeto antigo abre com grade padrão
+PASS Projeto v2 continua compatível
+PASS Grade inválida no arquivo é recusada
+PASS Formato v3 da PR exige grade válida
+PASS Botão seleciona retângulo e mostra estado na paleta
+PASS Botão da paleta seleciona forma
+PASS Prévia acompanha o arrasto sem alterar pixels
+PASS Soltar grava a forma em uma operação
+PASS Contorno do retângulo desenhado por eventos
+PASS Esc cancela a prévia sem alterar documento
+PASS Perda de foco cancela a forma
+PASS Quadrado usa o maior lado do arrasto
+PASS 1 torna a elipse um círculo
+PASS 2 desenha o círculo a partir do centro
+PASS 3 liga o preenchimento
+PASS Triângulo preenchido pela interface
+PASS Losango preenchido pela interface
+PASS Ctrl+Z desfaz a última forma
+PASS Ctrl+Y refaz a forma
+PASS Clicar na paleta não desenha
+PASS 4 mostra a grade e marca o projeto
+PASS 5 liga o ímã
+PASS Ímã encaixa início e fim da reta na grade cartesiana
+PASS Espaçamento pela interface altera a grade
+PASS Interface alterna para coordenadas polares
+PASS 5 desliga o ímã
+PASS Cursor mostra raio e ângulo
+PASS Grade visível não entra na composição exportada
+PASS Pincel volta ao desenho livre
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Paleta e grade mantêm área útil em 960×640
+RESULT M6: 82 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Barra orienta quando não há documento
+PASS Barra mostra opções numéricas da forma ativa
+PASS 1 alterna proporção e atualiza estado na barra
+PASS Opção da ferramenta não muda zoom nem documento
+PASS 2 alterna desenho a partir do centro
+PASS 3 sincroniza preenchimento e checkbox
+PASS Shift e Alt não modificam mais opções da forma
+PASS Geometria ignora os modificadores antigos
+PASS 1 atualiza prévia durante arrasto sem criar histórico
+PASS Soltar confirma a opção numérica em uma única operação
+PASS Reta mostra opção de ângulo e omite preenchimento
+PASS 3 não ativa preenchimento na reta
+PASS Troca de ferramenta atualiza o contexto
+PASS 1 no pincel alterna grade sem alterar opções da forma
+PASS 2 no pincel alterna ímã
+PASS Borracha tem seu próprio contexto
+PASS Digitar em campo numérico não aciona ferramenta
+PASS Diálogo aberto não recebe atalhos da ferramenta
+PASS Atalhos com Ctrl ou Shift não acionam opção numérica
+PASS Repetição automática não alterna estado repetidamente
+PASS 0 continua disponível para zoom de 100%
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Barra de contexto preserva área útil em 960×640
+PASS Barra permanece dentro da janela mínima
+RESULT CONTEXT: 25 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Shift com forma desenha na pintura, sem impor proporção
+PASS Forma de pintura mantém geometria retangular numérica
+PASS Traço da forma fica acima da pintura
+PASS Sombra geométrica modifica pintura e preserva traço
+PASS Tab armazena máscara da forma separadamente
+PASS Alt continua conta-gotas na ferramenta de forma
+PASS Conta-gotas amostra forma sem desenhar nem alterar centro
+PASS Modificadores globais não alteram opções geométricas
+PASS Ctrl cria forma no esboço sem contaminar arte final
+PASS Esc antes do arrasto apaga somente a forma de traço e revela pintura sombreada
+PASS Esc durante a prévia cancela sem desenhar ou apagar
+PASS Projeto integrado salva grade e todas as subcamadas
+PASS Formato atual preserva a grade
+PASS Reabertura preserva byte a byte traço, pintura, sombra e esboço
+PASS Arquivo v3 da PR original continua abrindo com sua grade
+PASS Projeto v5 da main abre sem exigir grade
+PASS Ímã polar coincide com raio visível a 210 graus em passo de 70
+PASS Ímã polar coincide com raio visível a 350 graus em passo de 70
+PASS Ímã polar considera o raio zero ao atravessar 360 graus
+RESULT INTEGRATION: 20 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Balde preenche região transparente atravessando blocos
+PASS Balde inteiro gera uma operação de histórico
+PASS Undo do balde restaura transparência e remove blocos
+PASS Redo restaura preenchimento completo
+PASS Borracha com balde apaga a região conectada
+PASS Balde modifica somente subcamada paint
+PASS Undo mantém destino correto: paint
+PASS Balde modifica somente subcamada shadow
+PASS Undo mantém destino correto: shadow
+PASS Balde modifica somente subcamada sketch
+PASS Undo mantém destino correto: sketch
+PASS Balde não pinta traço de camada oculta
+PASS Balde permite esboço independente da visibilidade
+PASS Balde respeita barreira na própria subcamada
+PASS Preencher com mesma cor não cria histórico vazio
+PASS Balde respeita seleção ativa
+PASS Pincel também é recortado pela seleção
+PASS Formas preenchidas obedecem à seleção
+PASS S ativa seleção temporária e contexto
+PASS Voltar ao ponto inicial fecha seleção e inclui interior
+PASS Ponto inicial da seleção permanece marcado
+PASS Selecionar não altera tinta, histórico nem estado salvo
+PASS Soltar S restaura ferramenta e mantém seleção
+PASS Seleção acompanha o quadro ao trocar de camada
+PASS Outro quadro começa com seleção independente
+PASS Voltar ao quadro recupera sua seleção
+PASS 1 limpa seleção enquanto S está pressionado
+PASS 2 seleciona toda a página
+PASS Dois toques selecionam somente região contígua da cor tocada
+PASS Varinha não modifica o desenho
+PASS A ativa balde temporário e contexto
+PASS Balde por evento funciona e soltar A restaura ferramenta
+PASS Perder foco limpa A e S temporários
+PASS Letras antigas não trocam mais a forma selecionada
+PASS Botões das formas não anunciam atalhos por letras
+PASS Digitar A ou S em campo não ativa ferramentas
+PASS Ctrl+S continua salvar, sem ativar seleção
+PASS Região grande cede execução entre lotes
+PASS Cancelar operação em lotes não deixa tinta nem histórico parcial
+PASS Balde respeita cobertura parcial e limites da seleção
+PASS Balde mantém opacidade escolhida
+PASS Regiões apenas diagonais não são conectadas
+PASS Soltar A após clicar permite concluir o preenchimento em lotes
+PASS Duplo clique nativo com Shift seleciona região da pintura sem usar o traço
+PASS Projeto com seleção ativa é salvo
+PASS Seleção é auxiliar da sessão e não altera formato do projeto
+PASS Exportação não contém a sobreposição da seleção
+PASS Janela respeita dimensão solicitada: 960x640
+PASS Novos modos preservam área de desenho mínima
+RESULT AREA: 50 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Gesto de sombra agenda região parcial em vez de bloco inteiro
+PASS Dano da ponta é limitado a um quadrado pequeno
+PASS Prévia recompõe somente os pixels do quadrado
+PASS Pixels fora do quadrado permanecem idênticos no bloco
+PASS Restante da imagem mantém a mesma instância e os mesmos pixels
+PASS Prévia parcial corresponde à composição completa da sombra
+PASS Amostras acumuladas antes do render preservam dano parcial
+PASS Amostras rápidas não perdem pixels: (1, 1)
+PASS Gesto atravessa os quatro blocos de uma junção
+PASS Quadrado recortado em borda de bloco mantém pixels: (1, 1)
+PASS Quadrado recortado em borda de bloco mantém pixels: (2, 1)
+PASS Quadrado recortado em borda de bloco mantém pixels: (1, 2)
+PASS Quadrado recortado em borda de bloco mantém pixels: (2, 2)
+PASS Soltar a caneta agenda sincronização final dos blocos tocados
+PASS Fim do gesto preserva composição final: (1, 1)
+PASS Fim do gesto preserva composição final: (2, 1)
+PASS Fim do gesto preserva composição final: (1, 2)
+PASS Fim do gesto preserva composição final: (2, 2)
+PASS Undo restaura pintura sem deixar quadrado antigo
+PASS Redo atualiza imagem inteira do bloco corretamente
+PASS Borracha na sombra também usa prévia parcial correta
+PASS Bloco fora da visualização fica estático até aparecer
+PASS Voltar à região pendente atualiza o bloco
+PASS Quadrado 4×4 reduz trabalho de 4.096 para 16 pixels por atualização
+SHADOW_BENCH full_us=240028 patch_us=849 full_pixels=81920 patch_pixels=320
+PASS Composição parcial recorta limites e preserva pixels externos
+PASS Troca de contexto limpa também as imagens compostas em cache
+RESULT SHADOW_PREVIEW: 27 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Interior recebe cor e opacidade do pincel
+PASS Borda e preenchimento não acumulam opacidade
+PASS Exterior permanece intacto
+PASS Contorno e preenchimento formam uma ação
+PASS Undo remove contorno e interior
+PASS Redo recupera interior
+PASS Bordas que se tocam fecham o contorno
+PASS Contorno aberto não preenche
+PASS Outros modos não preenchem: line
+PASS Outros modos não preenchem: shadow
+PASS Outros modos não preenchem: sketch
+PASS Contornos sem fechamento automático preservados
+PASS Borracha não apaga interior
+PASS Preenche dentro da seleção
+PASS Não pinta fora da seleção
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Canvas ativa fechamento na pintura livre
+RESULT PAINT_CLOSURE: 17 checks, 0 failures
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Sobreposição inicial coincide com referência de todos os rascunhos no topo
+PASS Amostra invalida somente o rascunho editado
+PASS Rascunho agenda apenas a região da ponta
+PASS Nenhum pixel de pintura traço ou sombra recomposto durante a amostra
+PASS Base conserva imagem textura e bytes
+PASS Outro rascunho conserva textura e pixels
+PASS Prévia parcial coincide com referência
+PASS Amostras acumuladas e cruzamento de blocos preservam base em cache
+PASS Prévia atravessa blocos sem perder pixels: (0, 0)
+PASS Prévia atravessa blocos sem perder pixels: (1, 0)
+PASS Prévia atravessa blocos sem perder pixels: (0, 1)
+PASS Prévia atravessa blocos sem perder pixels: (1, 1)
+PASS Finalizar rascunho mantém cache de sombras intacto
+PASS Undo atualiza sobreposição corretamente
+PASS Redo restaura sobreposição
+PASS Borracha do rascunho não recompõe base
+PASS Borracha revela corretamente o cache abaixo
+PASS Soltar Ctrl não descarta o cache da base
+PASS Soltar Ctrl restaura opacidade de referência
+PASS Pressionar Ctrl reutiliza cache da base existente
+PASS Ctrl preserva opacidade acima de 90 por cento
+PASS Rascunho fora da vista fica pendente sem recompor base
+PASS Novo bloco só de rascunho aparece ao voltar à área
+PASS Ocultar rascunho remove sua textura
+PASS Novo quadro não reutiliza cache do quadro anterior
+RESULT SKETCH_PREVIEW: 26 checks, 0 failures
