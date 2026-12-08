@@ -336,7 +336,7 @@ func _input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if (new_dialog != null and new_dialog.visible) or files.file_dialog.visible or files.unsaved_dialog.visible or files.error_dialog.visible or files.sequence_dialog.visible or files.overwrite_sequence_dialog.visible:
+	if not files.project_job.is_empty() or (new_dialog != null and new_dialog.visible) or files.file_dialog.visible or files.unsaved_dialog.visible or files.error_dialog.visible or files.sequence_dialog.visible or files.overwrite_sequence_dialog.visible:
 		return
 	for popup in get_window().get_embedded_subwindows():
 		if popup.visible:

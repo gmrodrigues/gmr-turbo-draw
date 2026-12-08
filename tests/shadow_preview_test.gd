@@ -63,9 +63,7 @@ func run() -> void:
 	for key in canvas.stroke.before:
 		check(canvas.composite_images[key].get_data() == doc.composite_tile(key).get_data(), "Quadrado recortado em borda de bloco mantém pixels: " + str(key))
 	canvas.finish_stroke()
-	var all_full := true
-	for value in canvas.dirty_tiles.values(): all_full = all_full and value is bool
-	check(all_full and not canvas.dirty_tiles.is_empty(), "Soltar a caneta agenda sincronização final dos blocos tocados")
+	check(canvas.dirty_tiles.is_empty(), "Soltar a caneta reutiliza os blocos já sincronizados")
 	canvas._update_composites(visible)
 	for key in doc.active_layer().shadow_tiles:
 		check(canvas.composite_images[key].get_data() == doc.composite_tile(key).get_data(), "Fim do gesto preserva composição final: " + str(key))

@@ -304,6 +304,8 @@ func run() -> void:
 	check(canvas.document == current, "Cancelar abertura mantém documento")
 	app.files.open_from(project_path)
 	app.files.unsaved_dialog.confirmed.emit()
+	while not app.files.project_job.is_empty():
+		await process_frame
 	check(canvas.document != current and not canvas.document.is_modified(), "Salvar antes de abrir executa troca somente após sucesso")
 	var original_saved := Store.read_project(ui_path)
 	check(documents_equal(current, original_saved.document), "Salvar antes de abrir persiste todas as alterações anteriores")
@@ -340,6 +342,22 @@ func run() -> void:
 	app.files.save_to(temp_dir.path_join("absent/cannot-save.tdraw"))
 	check(canvas.document == unsaved and not app.new_dialog.visible, "Falhar ao salvar impede substituição pendente")
 	dismiss_error()
+	var large := fresh(2048, 2048)
+	var block := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	block.fill(Color.DARK_GREEN)
+	for y in range(32):
+		for x in range(32):
+			large.tiles[Vector2i(x, y)] = block
+	app.install_document(large, "")
+	var protected_bytes := FileAccess.get_file_as_bytes(project_path)
+	app.files.save_interactive(project_path)
+	check(app.files.project_dialog.visible and not app.files.project_job.is_empty(),
+		"Gravação grande cede um quadro e apresenta progresso")
+	app.files.project_dialog.confirmed.emit()
+	while not app.files.project_job.is_empty():
+		await process_frame
+	check(canvas.document == large and FileAccess.get_file_as_bytes(project_path) == protected_bytes,
+		"Cancelar gravação em andamento preserva documento e arquivo anterior")
 	# Return to a representative layered document for visual QA.
 
 	app.install_document(reopened, ui_path)

@@ -1,5 +1,7 @@
 extends VBoxContainer
 
+const PerfTrace = preload("res://scripts/validation/performance_trace.gd")
+
 signal color_selected(color: Color)
 const Clusters = preload("res://scripts/drawing/color_clusters.gd")
 var document: Resource
@@ -7,6 +9,7 @@ var latest := Color("293b69")
 var dominant: Array[Color] = []
 var grid: GridContainer
 var timer: Timer
+var paint_sources: Array = []
 
 func _ready() -> void:
 	var title := Label.new()
@@ -25,16 +28,26 @@ func _ready() -> void:
 
 func set_document(value: Resource) -> void:
 	if document != null:
-		document.animation_changed.disconnect(schedule)
-		document.layers_changed.disconnect(schedule)
-		document.frames_changed.disconnect(schedule)
+		document.paint_changed.disconnect(schedule)
+		document.layers_changed.disconnect(_sources_changed)
 	document = value
 	if document != null:
-		document.animation_changed.connect(schedule)
-		document.layers_changed.connect(schedule)
-		document.frames_changed.connect(schedule)
+		document.paint_changed.connect(schedule)
+		document.layers_changed.connect(_sources_changed)
 		latest = document.last_chosen_color
 	refresh()
+
+func _visible_paint_sources() -> Array:
+	var sources: Array = []
+	if document != null:
+		for layer in document.layers:
+			if layer.visible and layer.opacity > 0 and not layer.paint_tiles.is_empty():
+				sources.append([layer, layer.opacity])
+	return sources
+
+func _sources_changed() -> void:
+	if _visible_paint_sources() != paint_sources:
+		schedule()
 
 func schedule() -> void:
 	timer.start()
@@ -46,7 +59,11 @@ func choose(color: Color) -> void:
 	_render()
 
 func refresh() -> void:
+	timer.stop()
+	paint_sources = _visible_paint_sources()
+	var extraction_started := PerfTrace.begin()
 	dominant = Clusters.extract(document, 8) if document != null else []
+	PerfTrace.end("palette_extraction", extraction_started)
 	_render()
 
 func _render() -> void:

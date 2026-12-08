@@ -1,6 +1,8 @@
 extends Resource
 
 signal pixels_changed(keys: Array)
+signal sketch_patch_changed(keys: Array, layer: Resource, frame_id: int)
+signal paint_changed
 signal history_changed
 signal layers_changed
 signal frames_changed
@@ -9,6 +11,8 @@ const Frame = preload("res://scripts/model/drawing_frame.gd")
 const MAX_FRAMES := 240
 const Layer = preload("res://scripts/model/drawing_layer.gd")
 const TILE_SIZE := 64
+const SKETCH_PREFIX_BLOCK := 8
+const PerfTrace = preload("res://scripts/validation/performance_trace.gd")
 const MAX_DIMENSION := 8192
 const MAX_LAYERS := 128
 const HISTORY_LIMIT := 50
@@ -52,6 +56,7 @@ var history_bytes := 0
 var state_id := 0
 var saved_state_id := 0
 var next_state_id := 1
+var opacity_tables: Dictionary = {}
 
 func _init() -> void:
 	grid.origin = (Vector2(dimensions) / 2.0).floor()
@@ -205,18 +210,45 @@ func prepare_sketch_tile(key: Vector2i, layer_id: int, frame_id := -1, force := 
 		return {}
 	var paint := Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBAF)
 	var ink := Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBAF)
-	var prefix := sources.slice(0, slot)
-	for y in range(TILE_SIZE):
-		for x in range(TILE_SIZE):
-			var state := _composite_state(prefix, Vector2i(x, y))
-			paint.set_pixel(x, y, Color(state[0].x, state[0].y, state[0].z, state[0].w))
-			ink.set_pixel(x, y, Color(state[1].x, state[1].y, state[1].z, state[1].w))
-	return {"layer": find_layer(layer_id, frame_id), "key": key, "paint": paint, "ink": ink, "suffix": sources.slice(slot), "empty": Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)}
+	var ready_blocks := PackedByteArray()
+	var blocks_per_axis := TILE_SIZE / SKETCH_PREFIX_BLOCK
+	ready_blocks.resize(blocks_per_axis * blocks_per_axis)
+	return {"layer": find_layer(layer_id, frame_id), "key": key, "paint": paint, "ink": ink,
+		"prefix": sources.slice(0, slot), "ready_blocks": ready_blocks,
+		"suffix": sources.slice(slot), "empty": Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)}
+
+func _prepare_sketch_region(cache: Dictionary, bounds: Rect2i) -> void:
+	var started := PerfTrace.begin()
+	var first := bounds.position / SKETCH_PREFIX_BLOCK
+	var last := (bounds.end - Vector2i.ONE) / SKETCH_PREFIX_BLOCK
+	var blocks_per_axis := TILE_SIZE / SKETCH_PREFIX_BLOCK
+	var ready: PackedByteArray = cache.ready_blocks
+	var built := 0
+	for block_y in range(first.y, last.y + 1):
+		for block_x in range(first.x, last.x + 1):
+			var index := block_y * blocks_per_axis + block_x
+			if ready[index]:
+				continue
+			var origin := Vector2i(block_x, block_y) * SKETCH_PREFIX_BLOCK
+			for y in range(origin.y, origin.y + SKETCH_PREFIX_BLOCK):
+				for x in range(origin.x, origin.x + SKETCH_PREFIX_BLOCK):
+					var state := _composite_state(cache.prefix, Vector2i(x, y))
+					cache.paint.set_pixel(x, y, Color(state[0].x, state[0].y, state[0].z, state[0].w))
+					cache.ink.set_pixel(x, y, Color(state[1].x, state[1].y, state[1].z, state[1].w))
+			ready[index] = 1
+			built += 1
+	if built > 0:
+		cache.ready_blocks = ready
+		PerfTrace.count("sketch_prefix_pixels", built * SKETCH_PREFIX_BLOCK * SKETCH_PREFIX_BLOCK)
+		PerfTrace.end("sketch_prefix_region", started)
 
 func update_sketch_tile(result: Image, cache: Dictionary, region: Rect2i) -> void:
 	var layer: Resource = cache.layer
 	cache.suffix[0].image = layer.sketch_tiles.get(cache.key, cache.empty)
 	var bounds := region.intersection(Rect2i(0, 0, TILE_SIZE, TILE_SIZE))
+	if not bounds.has_area():
+		return
+	_prepare_sketch_region(cache, bounds)
 	for y in range(bounds.position.y, bounds.end.y):
 		for x in range(bounds.position.x, bounds.end.x):
 			var paint: Color = cache.paint.get_pixel(x, y)
@@ -246,18 +278,45 @@ func composite_keys(frame_id := -1, include_sketches := false, force_sketches :=
 
 func _blend_tile(result: Image, source: Image, opacity: float, tint: Variant = null) -> Image:
 	if result == null:
-		result = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
+		result = Image.create(source.get_width(), source.get_height(), false, Image.FORMAT_RGBA8)
 	if opacity < 1 or tint != null:
-		source = source.duplicate()
-		for y in range(TILE_SIZE):
-			for x in range(TILE_SIZE):
-				var color := source.get_pixel(x, y)
-				if tint != null:
-					color = Color(tint.r, tint.g, tint.b, color.a)
-				color.a *= opacity
-				source.set_pixel(x, y, color)
-	result.blend_rect(source, Rect2i(0, 0, TILE_SIZE, TILE_SIZE), Vector2i.ZERO)
+		var data := source.get_data()
+		var alpha := _opacity_table(opacity)
+		if tint == null:
+			for index in range(3, data.size(), 4):
+				data[index] = alpha[data[index]]
+		else:
+			var tint_image := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+			tint_image.fill(tint)
+			var rgb := tint_image.get_data()
+			for index in range(0, data.size(), 4):
+				data[index] = rgb[0]
+				data[index + 1] = rgb[1]
+				data[index + 2] = rgb[2]
+				data[index + 3] = alpha[data[index + 3]]
+		source = Image.create_from_data(source.get_width(), source.get_height(), false, Image.FORMAT_RGBA8, data)
+	result.blend_rect(source, Rect2i(Vector2i.ZERO, source.get_size()), Vector2i.ZERO)
 	return result
+
+func _opacity_table(opacity: float) -> PackedByteArray:
+	if not opacity_tables.has(opacity):
+		# Generate the table through Image so attenuation uses the same RGBA8
+		# quantization as the compositor's per-pixel implementation.
+		var raw := PackedByteArray()
+		raw.resize(256)
+		for value in range(256):
+			raw[value] = value
+		var image := Image.create_from_data(256, 1, false, Image.FORMAT_L8, raw)
+		var scaled := Image.create(256, 1, false, Image.FORMAT_RGBA8)
+		for value in range(256):
+			scaled.set_pixel(value, 0, Color(0, 0, 0, image.get_pixel(value, 0).r * opacity))
+		var data := scaled.get_data()
+		for value in range(256):
+			raw[value] = data[value * 4 + 3]
+		if opacity_tables.size() >= 32:
+			opacity_tables.erase(opacity_tables.keys()[0])
+		opacity_tables[opacity] = raw
+	return opacity_tables[opacity]
 
 func sketch_color_for_layer(layer: Resource, frame_id := -1) -> Color:
 	var frame := active_frame() if frame_id < 0 else find_frame(frame_id)
@@ -283,8 +342,20 @@ func composite_tile(key: Vector2i, frame_id := -1, include_sketches := false, fo
 # Update a cached tile in place. Pixels outside this rectangle stay untouched.
 func update_composite_tile(result: Image, key: Vector2i, region: Rect2i, frame_id := -1, include_sketches := false, force_sketches := false) -> void:
 	var bounds := region.intersection(Rect2i(0, 0, TILE_SIZE, TILE_SIZE))
-	if bounds.has_area():
-		_compose_rect(result, _tile_sources(key, frame_id, include_sketches, force_sketches), bounds)
+	if not bounds.has_area():
+		return
+	var sources := _tile_sources(key, frame_id, include_sketches, force_sketches)
+	for source in sources:
+		if source.kind == "shadow":
+			_compose_rect(result, sources, bounds)
+			return
+	var patch: Image
+	for source in sources:
+		patch = _blend_tile(patch, source.image.get_region(bounds), source.opacity, source.tint)
+	if patch == null:
+		result.fill_rect(bounds, Color.TRANSPARENT)
+	else:
+		result.blit_rect(patch, Rect2i(Vector2i.ZERO, bounds.size), bounds.position)
 
 func _compose_rect(result: Image, sources: Array, bounds: Rect2i) -> void:
 	for y in range(bounds.position.y, bounds.end.y):
@@ -437,14 +508,32 @@ func apply_patch(patch: Dictionary, identifier: int, frame_id := -1, sketch := f
 			target.erase(key)
 		else:
 			target[key] = patch[key].duplicate()
-	pixels_changed.emit(patch.keys())
+	if not sketch:
+		var frame := active_frame() if frame_id < 0 else find_frame(frame_id)
+		frame.art_revision += 1
+	if sketch:
+		sketch_patch_changed.emit(patch.keys(), layer, active_frame_id if frame_id < 0 else frame_id)
+	else:
+		pixels_changed.emit(patch.keys())
+	if not sketch and plane == "paint" and layer.visible and layer.opacity > 0 and frame_id in [-1, active_frame_id]:
+		paint_changed.emit()
 	animation_changed.emit()
 
 func record_stroke(before: Dictionary, after: Dictionary, identifier := -1, frame_id := -1, sketch := false, plane := "line") -> void:
 	if before.is_empty():
 		return
-	_record({"kind": "stroke", "sketch": sketch, "plane": plane, "frame": active_frame_id if frame_id < 0 else frame_id, "layer": active_layer_id if identifier < 0 else identifier,
+	var target_frame := active_frame_id if frame_id < 0 else frame_id
+	var target_layer := active_layer_id if identifier < 0 else identifier
+	_record({"kind": "stroke", "sketch": sketch, "plane": plane, "frame": target_frame, "layer": target_layer,
 		"before": before, "after": after, "bytes": _tile_bytes(before) + _tile_bytes(after)})
+	if not sketch:
+		var frame := find_frame(target_frame)
+		if frame != null:
+			frame.art_revision += 1
+	if not sketch and plane == "paint" and target_frame == active_frame_id:
+		var layer := find_layer(target_layer)
+		if layer != null and layer.visible and layer.opacity > 0:
+			paint_changed.emit()
 	animation_changed.emit()
 
 func _record(entry: Dictionary) -> void:

@@ -100,7 +100,7 @@ Antes de implementar, mover a tarefa para **In Progress** e registrar o plano. M
 
 O Backlog.md está configurado para operar nos arquivos do projeto, sem commits automáticos ou operações remotas.
 
-A [M7 — Otimização](<backlog/milestones/m-6 - m7---otimização.md>) reúne 11 tarefas planejadas: medição por etapa, rasterização, caches, primeiro contato, finalização, paleta exclusivamente de pintura, conta-gotas, contornos, composição de quadros e arquivos grandes. A validação final compara os ganhos em Linux e Web e registra separadamente o teste físico com a Wacom.
+A [M7 — Otimização](<backlog/milestones/m-6 - m7---otimização.md>) reúne 11 tarefas de medição, rasterização, caches, primeiro contato, finalização, paleta de pintura, conta-gotas, contornos, composição de quadros e arquivos grandes. O [relatório da M7](docs/validation/M7.md) reúne as comparações Linux e Web e o registro separado da sessão física com a Wacom.
 
 A [M8 — Camadas 3D e biblioteca de referências articuladas](<backlog/milestones/m-7 - m8---camadas-3d-e-biblioteca-de-referências-articu.md>) reúne 17 tarefas planejadas: composição 2D/3D com transparência, catálogo visual, objetos compostos com rigs e parâmetros, câmera, poses, persistência, histórico e exportação. Inclui árvores, bonecos masculinos/femininos/crianças, animais, motos, carros, naves, casas modulares, prédios, pedras, montanhas, móveis e cadeiras. Todas as tarefas estão em **To Do**; a funcionalidade ainda não está implementada.
 

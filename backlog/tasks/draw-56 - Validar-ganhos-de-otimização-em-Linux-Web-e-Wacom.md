@@ -1,7 +1,7 @@
 ---
 id: DRAW-56
 title: Validar ganhos de otimização em Linux Web e Wacom
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-06T23:31:00Z'
 labels:
@@ -32,8 +32,14 @@ Fechar M7 com relatório comparável de antes/depois, regressões e limites. Exe
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Publicar resultados por etapa e cenário com revisão, ambiente, p50 p95 p99, memória e avaliação das metas definidas na linha de base.
-- [ ] #2 Verificar Linux e Web, imagens, pressão sintética, seleção, camadas, sombras, paleta somente de pintura, arquivos, animação e histórico, registrando falhas ou desvios.
-- [ ] #3 Registrar sessão física com Wacom CTL-4100 distinguindo percepção de fluidez, medições efetivamente realizadas e resultados sintéticos; não declarar validação física por testes headless.
-- [ ] #4 Concluir somente com critérios das tarefas verificados e limitações documentadas; não usar apenas FPS médio como evidência de latência.
+- [x] #1 Publicar resultados por etapa e cenário com revisão, ambiente, p50 p95 p99, memória e avaliação das metas definidas na linha de base.
+- [x] #2 Verificar Linux e Web, imagens, pressão sintética, seleção, camadas, sombras, paleta somente de pintura, arquivos, animação e histórico, registrando falhas ou desvios.
+- [x] #3 Registrar sessão física com Wacom CTL-4100 distinguindo percepção de fluidez, medições efetivamente realizadas e resultados sintéticos; não declarar validação física por testes headless.
+- [x] #4 Concluir somente com critérios das tarefas verificados e limitações documentadas; não usar apenas FPS médio como evidência de latência.
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+As 17 suítes Linux com renderização e as 32 verificações do pacote Web passaram. As comparações dos cinco cenários foram registradas nas duas plataformas. A sessão física da CTL-4100 registrou 37 gestos com pressão variável. Na segunda sessão, a aplicação registrou 222 gestos e o usuário avaliou a fluidez como “ficou muito bom”. [Relatório M7](../../docs/validation/M7.md).
+<!-- SECTION:NOTES:END -->

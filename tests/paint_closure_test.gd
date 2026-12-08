@@ -72,6 +72,11 @@ func run() -> void:
 	var retraced := fresh()
 	trace(retraced, PackedVector2Array([Vector2(20, 20), Vector2(90, 20), Vector2(60, 20), Vector2(20, 20)]))
 	check(retraced.get_pixel(Vector2i(50, 30)).a == 0, "Ida e volta em linha não cria um polígono falso")
+	var clipped := fresh()
+	trace(clipped, PackedVector2Array([Vector2(-20, 20), Vector2(70, 20), Vector2(70, 20),
+		Vector2(70, 80), Vector2(-20, 80), Vector2(-20, 20)]))
+	check(clipped.get_pixel(Vector2i(35, 45)).a > 0.49 and clipped.get_pixel(Vector2i(90, 45)).a == 0,
+		"Fechamento fora da página e segmento degenerado preservam preenchimento e recorte")
 	var dense := fresh()
 	var circle := PackedVector2Array()
 	for i in range(721):

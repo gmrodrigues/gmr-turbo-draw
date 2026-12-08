@@ -48,6 +48,54 @@ func run() -> void:
 	await process_frame
 	app.install_document(doc, "")
 	await process_frame
+	app.canvas._update_picker(Vector2(25, 20), false)
+	var cached: Image = app.canvas.picker_tiles[Vector2i.ZERO]
+	app.canvas._update_picker(Vector2(26, 20), false)
+	check(app.canvas.picker_tiles[Vector2i.ZERO] == cached, "Lupa reutiliza bloco da arte estática")
+	doc.set_sketch_color(Color.CORNFLOWER_BLUE, true)
+	check(app.canvas.picker_tiles[Vector2i.ZERO] == cached and app.color_history.timer.is_stopped(),
+		"Cor de rascunho preserva cache da lupa e paleta")
+	doc.apply_patch({Vector2i.ZERO: filled(Color.RED)}, doc.active_layer_id, -1, false, "paint")
+	check(not app.canvas.picker_tiles.has(Vector2i.ZERO) and not app.color_history.timer.is_stopped(),
+		"Pintura invalida bloco da lupa e agenda atualização da paleta")
+	app.color_history.refresh()
+	doc.apply_patch({Vector2i(1, 1): filled(Color.GREEN)}, doc.active_layer_id, -1, false, "line")
+	check(app.color_history.timer.is_stopped(), "Alteração de traço não agenda extração da paleta")
+	doc.apply_patch({Vector2i(0, 1): filled(Color(0.5, 0.0, 0.0, 0.5))},
+		doc.active_layer_id, -1, false, "shadow")
+	doc.apply_patch({Vector2i.ZERO: filled(Color.YELLOW)}, doc.active_layer_id, -1, true)
+	doc.active_frame().selection.clear()
+	check(app.color_history.timer.is_stopped(), "Sombra, rascunho e seleção preservam a paleta")
+	var samples: Array = []
+	var receive := func(image: Image, color: Color, point: Vector2i): samples.assign([image, color, point])
+	app.canvas.picker_sample.connect(receive)
+	app.canvas._update_picker(Vector2(30, 96), false)
+	var final_tile: Image = doc.composite_tile(Vector2i(0, 1))
+	var pixel: Color = final_tile.get_pixel(14, 24)
+	var expected := Color("a0a7b4").blend(pixel)
+	check(same_color(samples[1], doc.get_pixel(Vector2i(30, 96))) and same_color(samples[0].get_pixel(8, 8), expected),
+		"Lupa e conta-gotas correspondem à arte final com sombra e alfa")
+	var tinted: Image = samples[0]
+	app.canvas.onion_enabled = true
+	doc.set_sketch_color(Color.HOT_PINK, false)
+	app.canvas._update_picker(Vector2(30, 96), false)
+	check(samples[0].get_data() == tinted.get_data(), "Lupa exclui rascunhos e onion skin")
+	doc.set_layer_visible(false)
+	check(app.canvas.picker_tiles.is_empty(), "Visibilidade invalida cache de arte final")
+	check(not app.color_history.timer.is_stopped(), "Ocultar pintura agenda atualização da paleta")
+	doc.set_layer_visible(true)
+	app.color_history.refresh()
+	doc.set_layer_opacity(0.7)
+	check(not app.color_history.timer.is_stopped(), "Opacidade de pintura agenda atualização da paleta")
+	doc.undo()
+	app.color_history.refresh()
+	doc.add_frame()
+	check(not app.color_history.timer.is_stopped(), "Troca de quadro com outras fontes agenda atualização da paleta")
+	app.canvas._update_picker(Vector2(30, 96), false)
+	check(samples[1].a == 0, "Troca de quadro invalida os blocos da lupa e do conta-gotas")
+	doc.undo()
+	app.canvas.onion_enabled = false
+	app.canvas.picker_sample.disconnect(receive)
 	app.canvas.pressure_mode = 0
 	var operations: int = doc.undo_stack.size()
 	await modifier(KEY_ALT, true)

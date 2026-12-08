@@ -13,7 +13,7 @@ func choose(action: String) -> void:
 	if action in ["save", "export"]:
 		var path := "user://" + ("Desenho.tdraw" if action == "save" else "Desenho.png")
 		if action == "save":
-			host.save_to(path)
+			host.save_interactive(path)
 		else:
 			host.export_to(path)
 		return
@@ -56,7 +56,7 @@ func _file_selected(args: Array) -> void:
 	file.store_buffer(bytes)
 	file.close()
 	if intent == "open":
-		host.open_from(path)
+		host.open_interactive(path)
 	else:
 		host.import_from(path)
 

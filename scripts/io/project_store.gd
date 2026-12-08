@@ -84,17 +84,21 @@ static func _zip_entries(path: String) -> Dictionary:
 	return {"entries": entries}
 
 static func read_project(path: String) -> Dictionary:
+	var operation: Callable = read_project_interactive
+	return operation.call(path, {})
+
+static func read_project_interactive(path: String, job: Dictionary) -> Dictionary:
 	var checked := _zip_entries(path)
 	if checked.has("error"):
 		return checked
 	var reader := ZIPReader.new()
 	if reader.open(path) != OK:
 		return _failure("Não foi possível abrir o projeto.")
-	var result := _read_manifest(reader, checked.entries)
+	var result := await _read_manifest(reader, checked.entries, job)
 	reader.close()
 	return result
 
-static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary:
+static func _read_manifest(reader: ZIPReader, entries: Dictionary, job: Dictionary) -> Dictionary:
 	var parser := JSON.new()
 	if parser.parse(reader.read_file("manifest.json").get_string_from_utf8()) != OK or not parser.data is Dictionary:
 		return _failure("Manifesto JSON inválido.")
@@ -156,7 +160,7 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 		var frame := Document.Frame.new(int(spec.id))
 		frame.duration_ticks = int(spec.duration_ticks)
 		var prefix := "" if data.version == 1 else "frames/%d/" % frame.id
-		var error := _read_layers(spec, frame, document, reader, entries, expected, layer_ids, totals, prefix, 2 if legacy_grid else int(data.version))
+		var error := await _read_layers(spec, frame, document, reader, entries, expected, layer_ids, totals, prefix, 2 if legacy_grid else int(data.version), job)
 		if not error.is_empty():
 			return _failure(error)
 		frame_ids[frame.id] = true
@@ -171,7 +175,7 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary) -> Dictionary
 			return _failure(grid_error)
 	return {"document": document}
 
-static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Resource, reader: ZIPReader, entries: Dictionary, expected: Dictionary, ids: Dictionary, totals: Dictionary, prefix: String, version: int) -> String:
+static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Resource, reader: ZIPReader, entries: Dictionary, expected: Dictionary, ids: Dictionary, totals: Dictionary, prefix: String, version: int, job: Dictionary) -> String:
 	if not frame_spec.get("layers") is Array or frame_spec.layers.is_empty() or frame_spec.layers.size() > Document.MAX_LAYERS:
 		return "Quantidade de camadas inválida."
 	var local_ids: Dictionary = {}
@@ -189,7 +193,7 @@ static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Reso
 		local_ids[layer.id] = true
 		document.next_layer_id = maxi(document.next_layer_id, layer.id + 1)
 		var base := prefix + "layers/%d/" % layer.id
-		var error := _read_tiles(spec.tiles, layer.tiles, document, reader, entries, expected, totals, base)
+		var error := await _read_tiles(spec.tiles, layer.tiles, document, reader, entries, expected, totals, base, job)
 		if not error.is_empty():
 			return error
 		if version >= 3:
@@ -200,7 +204,7 @@ static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Reso
 			if not (opacity is float or opacity is int) or not is_finite(float(opacity)) or opacity < 0 or opacity > 1:
 				return "Opacidade de esboço inválida."
 			layer.sketch_opacity = float(opacity)
-			error = _read_tiles(spec.sketch_tiles, layer.sketch_tiles, document, reader, entries, expected, totals, base + "sketch/")
+			error = await _read_tiles(spec.sketch_tiles, layer.sketch_tiles, document, reader, entries, expected, totals, base + "sketch/", job)
 			if not error.is_empty():
 				return error
 		if version >= 4:
@@ -208,7 +212,7 @@ static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Reso
 				var field: String = plane + "_tiles"
 				if not spec.get(field) is Array:
 					return "Subcamada inválida."
-				error = _read_tiles(spec[field], layer.plane_tiles(plane), document, reader, entries, expected, totals, base + plane + "/")
+				error = await _read_tiles(spec[field], layer.plane_tiles(plane), document, reader, entries, expected, totals, base + plane + "/", job)
 				if not error.is_empty():
 					return error
 		frame.layers.append(layer)
@@ -217,8 +221,11 @@ static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Reso
 	frame.active_layer_id = int(frame_spec.active_layer_id)
 	return ""
 
-static func _read_tiles(specifications: Array, target: Dictionary, document: Resource, reader: ZIPReader, entries: Dictionary, expected: Dictionary, totals: Dictionary, prefix: String) -> String:
+static func _read_tiles(specifications: Array, target: Dictionary, document: Resource, reader: ZIPReader, entries: Dictionary, expected: Dictionary, totals: Dictionary, prefix: String, job: Dictionary) -> String:
 	for tile in specifications:
+		if not job.is_empty() and Time.get_ticks_usec() >= job.deadline:
+			if not await _checkpoint(job, totals.tiles):
+				return "Operação cancelada."
 		totals.tiles += 1
 		if totals.tiles > MAX_TILES or not tile is Dictionary or not _integer(tile.get("x")) or not _integer(tile.get("y")):
 			return "Blocos inválidos ou acima do limite de 16384."
@@ -241,10 +248,17 @@ static func _read_tiles(specifications: Array, target: Dictionary, document: Res
 		if image.load_png_from_buffer(bytes) != OK:
 			return "Falha ao decodificar um bloco PNG."
 		image.convert(Image.FORMAT_RGBA8)
-		for y in range(Document.TILE_SIZE):
-			for x in range(Document.TILE_SIZE):
-				if not document.contains_pixel(key * Document.TILE_SIZE + Vector2i(x, y)) and image.get_pixel(x, y).a != 0:
-					return "Bloco contém pixels fora da página."
+		var remaining: Vector2i = document.dimensions - key * Document.TILE_SIZE
+		if remaining.x < Document.TILE_SIZE:
+			for y in range(mini(remaining.y, Document.TILE_SIZE)):
+				for x in range(remaining.x, Document.TILE_SIZE):
+					if image.get_pixel(x, y).a != 0:
+						return "Bloco contém pixels fora da página."
+		if remaining.y < Document.TILE_SIZE:
+			for y in range(remaining.y, Document.TILE_SIZE):
+				for x in range(Document.TILE_SIZE):
+					if image.get_pixel(x, y).a != 0:
+						return "Bloco contém pixels fora da página."
 		if not image.is_invisible():
 			target[key] = image
 	return ""
@@ -260,7 +274,19 @@ static func _put(writer: ZIPPacker, path: String, bytes: PackedByteArray) -> Err
 	var closing := writer.close_file()
 	return error if error != OK else closing
 
+static func _checkpoint(job: Dictionary, tiles: int) -> bool:
+	job.tiles = tiles
+	job.update.call()
+	var tree: SceneTree = job.tree
+	await tree.process_frame
+	job.deadline = Time.get_ticks_usec() + 6000
+	return not job.cancelled
+
 static func save_project(document: Resource, path: String) -> String:
+	var operation: Callable = save_project_interactive
+	return operation.call(document, path, {})
+
+static func save_project_interactive(document: Resource, path: String, job: Dictionary) -> String:
 	if path.is_empty():
 		return "Escolha um caminho para salvar."
 	var data := {"format": FORMAT, "version": VERSION, "width": document.dimensions.x, "height": document.dimensions.y,
@@ -289,35 +315,46 @@ static func save_project(document: Resource, path: String) -> String:
 	if writer.open(temp) != OK:
 		return "Não foi possível gravar nesse local. Verifique a pasta e as permissões."
 	var error := _put(writer, "manifest.json", JSON.stringify(data).to_utf8_buffer())
+	var written := 0
+	if not job.is_empty():
+		job.total = count
 	for frame in document.frames:
+		if error != OK:
+			break
 		for layer in frame.layers:
 			if error != OK:
 				break
-			for key in layer.tiles:
-				error = _put(writer, "frames/%d/layers/%d/%d_%d.png" % [frame.id, layer.id, key.x, key.y], layer.tiles[key].save_png_to_buffer())
+			for plane in ["line", "sketch", "paint", "shadow"]:
 				if error != OK:
 					break
-			if error != OK:
-				break
-			for key in layer.sketch_tiles:
-				error = _put(writer, "frames/%d/layers/%d/sketch/%d_%d.png" % [frame.id, layer.id, key.x, key.y], layer.sketch_tiles[key].save_png_to_buffer())
-				if error != OK:
-					break
-			for plane in ["paint", "shadow"]:
-				if error != OK:
-					break
-				for key in layer.plane_tiles(plane):
-					error = _put(writer, "frames/%d/layers/%d/%s/%d_%d.png" % [frame.id, layer.id, plane, key.x, key.y], layer.plane_tiles(plane)[key].save_png_to_buffer())
+				var prefix := "frames/%d/layers/%d/" % [frame.id, layer.id]
+				if plane != "line":
+					prefix += plane + "/"
+				var tiles: Dictionary = layer.plane_tiles(plane)
+				for key in tiles:
+					if not job.is_empty() and Time.get_ticks_usec() >= job.deadline:
+						if not await _checkpoint(job, written):
+							error = ERR_SKIP
+							break
+					error = _put(writer, prefix + "%d_%d.png" % [key.x, key.y], tiles[key].save_png_to_buffer())
 					if error != OK:
 						break
+					written += 1
 	var closing := writer.close()
 	if error == OK:
 		error = closing
 	if error == OK:
-		var verified := read_project(temp)
+		if not job.is_empty():
+			job.phase = "Verificando projeto"
+			if Time.get_ticks_usec() >= job.deadline and not await _checkpoint(job, 0):
+				DirAccess.remove_absolute(temp)
+				return "Operação cancelada."
+		var verified := await read_project_interactive(temp, job)
 		if verified.has("error"):
 			DirAccess.remove_absolute(temp)
 			return "Falha ao conferir o projeto gravado: " + verified.error
+	if error == OK and not job.is_empty() and job.cancelled:
+		error = ERR_SKIP
 	if error == OK:
 		error = DirAccess.rename_absolute(temp, path)
 	if error != OK:

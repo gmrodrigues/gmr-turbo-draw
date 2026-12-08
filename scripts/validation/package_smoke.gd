@@ -7,6 +7,7 @@ var stage: Window
 var checks := 0
 var failures := 0
 var events := {"frames": 0}
+var checks_log: Array[Dictionary] = []
 
 func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
@@ -16,6 +17,7 @@ func _ready() -> void:
 
 func check(ok: bool, message: String) -> void:
 	checks += 1
+	checks_log.append({"passed": ok, "message": message})
 	if not ok: failures += 1
 	print("%s %s" % ["PASS" if ok else "FAIL", message])
 
@@ -32,6 +34,9 @@ func pointer(button: bool, pressed: bool, point: Vector2, pressure := 0.0) -> vo
 	event.position = point
 	event.global_position = point
 	Input.parse_input_event(event)
+
+func canvas_point(point: Vector2) -> Vector2:
+	return app.canvas.global_position + app.canvas.offset + point * app.canvas.zoom
 
 func shortcut(code: Key, pressed: bool) -> void:
 	var event := InputEventKey.new()
@@ -114,8 +119,44 @@ func run() -> void:
 	var sketch_key := Vector2i(1, 1)
 	check(document.get_pixel(Vector2i(90, 100)).a == 0 and document.active_layer().sketch_tiles.has(sketch_key), "Ctrl desenha em esboço separado no pacote")
 	check(not app.canvas.ctrl_held and document.show_all_sketches and document.active_layer().sketch_visible, "Soltar Ctrl mantém as duas opções de esboço ativas por padrão")
+	var paint := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	paint.fill(Color.RED)
+	document.apply_patch({Vector2i.ZERO: paint}, document.active_layer_id, -1, false, "paint")
+	var shadow := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	shadow.fill(Color(0, 0, 0, 0.5))
+	document.apply_patch({Vector2i.ZERO: shadow}, document.active_layer_id, -1, false, "shadow")
+	check(document.get_pixel(Vector2i(20, 20)).r < 0.6, "Sombra escurece a pintura na composição do pacote")
+	app.color_history.refresh()
+	check(app.color_history.dominant.size() == 1 and app.color_history.dominant[0].is_equal_approx(Color.RED),
+		"Paleta do pacote usa somente subcamadas de pintura")
+	var selection: RefCounted = document.active_frame().selection
+	selection.brush(Vector2(192, 25), Vector2(200, 25), 6, document.dimensions)
+	app.choose_color(Color.BLUE)
+	var selected_start: Vector2 = app.canvas.global_position + app.canvas.offset + Vector2(180, 25) * app.canvas.zoom
+	var selected_end: Vector2 = app.canvas.global_position + app.canvas.offset + Vector2(225, 25) * app.canvas.zoom
+	pointer(true, true, selected_start)
+	pointer(false, true, selected_end, 0.7)
+	pointer(true, false, selected_end)
+	await get_tree().process_frame
+	check(document.get_pixel(Vector2i(195, 25)).b > 0.9 and document.get_pixel(Vector2i(215, 25)).a == 0,
+		"Seleção limita entrada sintética do pacote")
+	app.undo()
+	check(document.get_pixel(Vector2i(195, 25)).a == 0, "Undo do pacote restaura pixels antes do traço selecionado")
+	app.redo()
+	check(document.get_pixel(Vector2i(195, 25)).b > 0.9, "Redo recupera traço recortado pelo pacote")
+	selection.clear()
+	app.canvas.pressure_mode = 2
+	for sample in [[Vector2(185, 45), 0.2], [Vector2(220, 45), 0.8]]:
+		var base: Vector2 = canvas_point(sample[0])
+		pointer(true, true, base)
+		pointer(false, true, base, sample[1])
+		pointer(true, false, base)
+		await get_tree().process_frame
+	var low: float = document.get_pixel(Vector2i(185, 45)).a
+	var high: float = document.get_pixel(Vector2i(220, 45)).a
+	check(low > 0 and high > low + 0.4, "Pressão sintética baixa e alta alteram opacidade no pacote")
 	app.layer_panel.sketch_input.button_pressed = true
-	check(is_equal_approx(document.active_layer().sketch_opacity, 0.25), "Opacidade de esboço padrão é 25% no pacote")
+	check(is_equal_approx(document.active_layer().sketch_opacity, 0.4), "Opacidade de esboço padrão é 40% no pacote")
 	app.layer_panel.sketch_opacity_input.value = 95
 	check(app.layer_panel.current_sketch_color_input.color.to_html(false) == "42cfff" and app.layer_panel.other_sketch_color_input.color.to_html(false) == "ffb35c", "Pacote mostra seletores azul e laranja por padrão")
 	app.layer_panel.current_sketch_color_input.color_changed.emit(Color.CYAN)
@@ -126,8 +167,17 @@ func run() -> void:
 	document.set_duration(2)
 	document.set_fps(24)
 	var path := "user://package-smoke.tdraw"
-	check(app.files.save_to(path), "Pacote salva projeto editável")
-	check(app.files.open_from(path), "Pacote reabre projeto editável")
+	if OS.has_feature("web"):
+		# Exercise the same transaction as the file picker while retaining the
+		# fixture in the virtual filesystem for the read-back assertion.
+		app.files.web_files = null
+		await app.files.save_interactive(path)
+		check(FileAccess.file_exists(path) and not document.is_modified(), "Pacote Web salva projeto editável")
+		await app.files.open_interactive(path)
+		check(app.canvas.document != document, "Pacote Web reabre projeto editável")
+	else:
+		check(app.files.save_to(path), "Pacote salva projeto editável")
+		check(app.files.open_from(path), "Pacote reabre projeto editável")
 	document = app.canvas.document
 	check(document.frames.size() == 2 and document.active_frame().duration_ticks == 2 and document.get_pixel(Vector2i(90, 64)).a > 0.9, "Reabertura conserva pixels, quadros e duração")
 	check(document.active_layer().sketch_visible and document.active_layer().sketch_tiles.has(Vector2i(1, 1)), "Pacote reabre esboços e preferência de visibilidade")
@@ -155,4 +205,8 @@ func run() -> void:
 		var capture := OS.get_environment("TURBO_DRAW_SMOKE_CAPTURE")
 		if not capture.is_empty(): check(stage.get_texture().get_image().save_png(capture) == OK, "Captura do runtime exportado")
 	print("RESULT PACKAGE: %d checks, %d failures" % [checks, failures])
-	get_tree().quit(0 if failures == 0 else 1)
+	if OS.has_feature("web"):
+		JavaScriptBridge.get_interface("window").turboDrawSmokeReport = JSON.stringify(
+			{"checks": checks, "failures": failures, "results": checks_log, "godot": Engine.get_version_info().string})
+	else:
+		get_tree().quit(0 if failures == 0 else 1)

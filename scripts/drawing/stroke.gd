@@ -1,5 +1,7 @@
 extends RefCounted
 
+const PerfTrace = preload("res://scripts/validation/performance_trace.gd")
+
 const Document = preload("res://scripts/model/drawing_document.gd")
 const PaintLoops = preload("res://scripts/drawing/paint_loops.gd")
 var document: Resource
@@ -67,6 +69,7 @@ func add_point(point: Vector2, pressure: float, first := false) -> void:
 		if point != paint_path[-1] or not is_equal_approx(paint_pressures[-1], effective):
 			paint_path.append(point)
 			paint_pressures.append(effective)
+	var raster_started := PerfTrace.begin()
 	var segment := _clip_segment(previous, point)
 	if segment.size() == 2:
 		var start: float = segment[0]
@@ -81,6 +84,7 @@ func add_point(point: Vector2, pressure: float, first := false) -> void:
 		for i in range(steps + 1):
 			var fraction := lerpf(start, end, float(i) / steps)
 			_stamp(previous.lerp(point, fraction), lerpf(previous_pressure, effective, fraction))
+	PerfTrace.end("rasterization", raster_started)
 	previous = point
 	previous_pressure = effective
 	document.pixels_changed.emit(modified.keys())
@@ -118,13 +122,50 @@ func _stamp(center: Vector2, pressure: float) -> void:
 	var minimum := Vector2i((center - Vector2.ONE * (radius + 1)).floor()).max(Vector2i.ZERO)
 	var maximum := Vector2i((center + Vector2.ONE * (radius + 1)).ceil()).min(document.dimensions - Vector2i.ONE)
 	var bounds := Rect2i(minimum, maximum - minimum + Vector2i.ONE)
-	if bounds.has_area():
-		modified_bounds = modified_bounds.merge(bounds) if modified_bounds.has_area() else bounds
-	for y in range(minimum.y, maximum.y + 1):
-		for x in range(minimum.x, maximum.x + 1):
+	if not bounds.has_area():
+		return
+	modified_bounds = modified_bounds.merge(bounds) if modified_bounds.has_area() else bounds
+	var first_tile := minimum / Document.TILE_SIZE
+	var last_tile := maximum / Document.TILE_SIZE
+	for tile_y in range(first_tile.y, last_tile.y + 1):
+		for tile_x in range(first_tile.x, last_tile.x + 1):
+			var key := Vector2i(tile_x, tile_y)
+			var origin := key * Document.TILE_SIZE
+			var region := bounds.intersection(Rect2i(origin, Vector2i.ONE * Document.TILE_SIZE))
+			_stamp_tile(key, region, center, radius, strength)
+
+func _stamp_tile(key: Vector2i, region: Rect2i, center: Vector2, radius: float, strength: float) -> void:
+	var selection_active: bool = selection.active
+	var selection_tile: Image = selection.tiles.get(key) if selection_active else null
+	if selection_active and selection_tile == null:
+		return
+	var origin := key * Document.TILE_SIZE
+	var source: Image = before.get(key)
+	var mask: Image = coverage.get(key)
+	var target: Image = target_tiles.get(key)
+	var changed := false
+	for y in range(region.position.y, region.end.y):
+		for x in range(region.position.x, region.end.x):
 			var alpha := clampf(radius + 0.5 - (Vector2(x, y) + Vector2.ONE * 0.5).distance_to(center), 0, 1) * strength
-			if alpha > 0:
-				_paint_pixel(x, y, alpha)
+			if alpha <= 0:
+				continue
+			var local := Vector2i(x, y) - origin
+			if selection_tile != null:
+				alpha *= selection_tile.get_pixelv(local).r
+				if alpha <= 0:
+					continue
+			if mask == null:
+				_prepare_tile(key)
+				source = before[key]
+				mask = coverage[key]
+				target = target_tiles[key]
+			if alpha <= mask.get_pixelv(local).r:
+				continue
+			mask.set_pixelv(local, Color(alpha, 0, 0))
+			_blend_pixel(source, target, local, alpha)
+			changed = true
+	if changed:
+		modified[key] = true
 
 func fill_polygon(points: PackedVector2Array) -> void:
 	if (not sketch and not layer.visible) or points.size() < 3:
@@ -137,20 +178,44 @@ func fill_polygon(points: PackedVector2Array) -> void:
 	var x1 := mini(document.dimensions.x - 1, ceili(bounds.end.x))
 	var y0 := maxi(0, floori(bounds.position.y))
 	var y1 := mini(document.dimensions.y - 1, ceili(bounds.end.y))
+	modified_bounds = Rect2i(x0, y0, maxi(0, x1 - x0 + 1), maxi(0, y1 - y0 + 1))
+	if not modified_bounds.has_area():
+		return
+	var edges: Array[int] = []
+	var low_y := PackedFloat64Array()
+	var high_y := PackedFloat64Array()
+	low_y.resize(points.size())
+	high_y.resize(points.size())
+	for i in range(points.size()):
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		if a.y != b.y:
+			low_y[i] = minf(a.y, b.y)
+			high_y[i] = maxf(a.y, b.y)
+			edges.append(i)
+	edges.sort_custom(func(a: int, b: int): return low_y[a] < low_y[b])
+	var active_edges: Array[int] = []
+	var next_edge := 0
 	const SAMPLES := 4
 	for y in range(y0, y1 + 1):
-		if x0 > x1:
-			break
 		var row := PackedFloat32Array()
 		row.resize(x1 - x0 + 1)
 		for sample in range(SAMPLES):
 			var scan := y + (sample + 0.5) / SAMPLES
+			while next_edge < edges.size() and low_y[edges[next_edge]] <= scan:
+				var edge := edges[next_edge]
+				if high_y[edge] > scan:
+					active_edges.append(edge)
+				next_edge += 1
 			var crossings: Array[float] = []
-			for i in range(points.size()):
-				var a := points[i]
-				var b := points[(i + 1) % points.size()]
-				if (a.y <= scan) != (b.y <= scan):
-					crossings.append(a.x + (scan - a.y) / (b.y - a.y) * (b.x - a.x))
+			for index in range(active_edges.size() - 1, -1, -1):
+				var edge := active_edges[index]
+				if high_y[edge] <= scan:
+					active_edges.remove_at(index)
+					continue
+				var a := points[edge]
+				var b := points[(edge + 1) % points.size()]
+				crossings.append(a.x + (scan - a.y) / (b.y - a.y) * (b.x - a.x))
 			crossings.sort()
 			for k in range(0, crossings.size() - 1, 2):
 				var left := clampf(crossings[k], x0, x1 + 1)
@@ -181,15 +246,22 @@ func _paint_pixel(x: int, y: int, alpha: float) -> void:
 	var key := Vector2i(x / Document.TILE_SIZE, y / Document.TILE_SIZE)
 	var local := Vector2i(x % Document.TILE_SIZE, y % Document.TILE_SIZE)
 	if not coverage.has(key):
-		before[key] = target_tiles[key].duplicate() if target_tiles.has(key) else null
-		coverage[key] = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RF)
-		if not target_tiles.has(key):
-			target_tiles[key] = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RGBA8)
+		_prepare_tile(key)
 	var mask: Image = coverage[key]
 	if alpha <= mask.get_pixelv(local).r:
 		return
 	mask.set_pixelv(local, Color(alpha, 0, 0))
-	var base: Color = Color.TRANSPARENT if before[key] == null else before[key].get_pixelv(local)
+	_blend_pixel(before[key], target_tiles[key], local, alpha)
+	modified[key] = true
+
+func _prepare_tile(key: Vector2i) -> void:
+	before[key] = target_tiles[key].duplicate() if target_tiles.has(key) else null
+	coverage[key] = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RF)
+	if not target_tiles.has(key):
+		target_tiles[key] = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RGBA8)
+
+func _blend_pixel(source: Image, target: Image, local: Vector2i, alpha: float) -> void:
+	var base := Color.TRANSPARENT if source == null else source.get_pixelv(local)
 	var result: Color
 	if erase:
 		result = Color(base.r, base.g, base.b, base.a * (1.0 - alpha))
@@ -197,21 +269,26 @@ func _paint_pixel(x: int, y: int, alpha: float) -> void:
 			result = Color.TRANSPARENT
 	else:
 		result = base.blend(Color(color.r, color.g, color.b, alpha))
-	target_tiles[key].set_pixelv(local, result)
-	modified[key] = true
+	target.set_pixelv(local, result)
 
 
 func finish() -> void:
+	var finish_started := PerfTrace.begin()
 	finishing = true
 	if close_paint_loop and plane == "paint" and not erase and paint_path.size() >= 3:
-		for polygon in PaintLoops.extract(paint_path, paint_pressures, diameter):
+		var closure_started := PerfTrace.begin()
+		var polygons := PaintLoops.extract(paint_path, paint_pressures, diameter)
+		PerfTrace.end("closure_detection", closure_started)
+		for polygon in polygons:
 			fill_polygon(polygon)
 	var changed_before: Dictionary = {}
 	var after: Dictionary = {}
+	var removed: Array = []
 	for key in before:
 		var image: Image = target_tiles[key]
 		if image.is_invisible():
 			target_tiles.erase(key)
+			removed.append(key)
 			if before[key] == null:
 				continue
 		elif before[key] != null and image.get_data() == before[key].get_data():
@@ -219,4 +296,10 @@ func finish() -> void:
 		changed_before[key] = before[key]
 		after[key] = target_tiles[key].duplicate() if target_tiles.has(key) else null
 	document.record_stroke(changed_before, after, layer.id, frame_id, sketch, plane)
-	document.pixels_changed.emit(before.keys())
+	# Stamps and polygon fills already queued their damage. Only a structural
+	# change needs another notification at the end of the gesture.
+	if not removed.is_empty():
+		modified_bounds = Rect2i()
+		document.pixels_changed.emit(removed)
+	PerfTrace.count("history_tiles", after.size())
+	PerfTrace.end("stroke_finish", finish_started)

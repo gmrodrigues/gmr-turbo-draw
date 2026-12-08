@@ -1,7 +1,7 @@
 ---
 id: DRAW-18
 title: Reduzir recomposição de quadros com camadas semitransparentes
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-05T18:29:00Z'
 updated_date: '2026-12-06T23:31:00Z'
@@ -26,7 +26,13 @@ Medição M5 Linux Ryzen 7 5700U: troca/recomposição p95 de 1608,25 ms em 1024
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Repetir cenários M5 no mesmo ambiente, comparar p95 e RSS antes/depois.
-- [ ] #2 Preservar RGBA, visibilidade, onion skin e histórico com regressões verificadas.
-- [ ] #3 Atingir meta de 24 FPS no cenário de referência e documentar limite dos cenários densos.
+- [x] #1 Repetir cenários M5 no mesmo ambiente, comparar p95 e RSS antes/depois.
+- [x] #2 Preservar RGBA, visibilidade, onion skin e histórico com regressões verificadas.
+- [x] #3 Atingir meta de 24 FPS no cenário de referência e documentar limite dos cenários densos.
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+No mesmo host, o p95 de recomposição densa caiu de 419,03 para 251,34 ms e o pico RSS passou de 191 para 196 MiB. A referência caiu de 15,79 para 11,61 ms, abaixo de 41,7 ms. As suítes visual e headless verificaram RGBA, onion skin, visibilidade e histórico. [Relatório M7](../../docs/validation/M7.md).
+<!-- SECTION:NOTES:END -->

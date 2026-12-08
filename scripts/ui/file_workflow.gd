@@ -19,6 +19,8 @@ var sequence_name: LineEdit
 var overwrite_sequence_dialog: ConfirmationDialog
 var sequence_parent := ""
 var sequence_path := ""
+var project_dialog: AcceptDialog
+var project_job: Dictionary = {}
 
 func setup(host: Control) -> void:
 	editor = host
@@ -54,6 +56,13 @@ func setup(host: Control) -> void:
 	error_dialog.dialog_autowrap = true
 	error_dialog.title = "Não foi possível concluir"
 	add_child(error_dialog)
+	project_dialog = AcceptDialog.new()
+	project_dialog.title = "Projeto Turbo Draw"
+	project_dialog.ok_button_text = "Cancelar"
+	project_dialog.dialog_hide_on_ok = false
+	project_dialog.confirmed.connect(_cancel_project_job)
+	project_dialog.canceled.connect(_cancel_project_job)
+	add_child(project_dialog)
 	file_dialog.dir_selected.connect(_sequence_parent_selected)
 	sequence_dialog = ConfirmationDialog.new()
 	sequence_dialog.title = "Exportar sequência PNG"
@@ -77,6 +86,8 @@ func setup(host: Control) -> void:
 	add_child(overwrite_sequence_dialog)
 
 func request_action(action: Callable) -> void:
+	if not project_job.is_empty():
+		return
 	editor.stop_preview()
 	editor.canvas.finish_stroke()
 	if editor.canvas.document != null and editor.canvas.document.is_modified():
@@ -95,6 +106,8 @@ func request_quit() -> void:
 	request_action(quit_callback)
 
 func choose(intent: String) -> void:
+	if not project_job.is_empty():
+		return
 	editor.stop_preview()
 	editor.canvas.finish_stroke()
 	if intent in ["save", "export", "import"] and editor.canvas.document == null:
@@ -118,16 +131,63 @@ func choose(intent: String) -> void:
 func _selected(path: String) -> void:
 	file_dialog.hide()
 	match purpose:
-		"open": open_from(path)
-		"save": save_to(path)
+		"open": open_interactive(path)
+		"save": save_interactive(path)
 		"import": import_from(path)
 		"export": export_to(path)
 
 func save() -> void:
+	if not project_job.is_empty():
+		return
 	if document_path.is_empty():
 		choose("save")
 	else:
-		save_to(document_path)
+		save_interactive(document_path)
+
+func _begin_project_job(phase: String) -> bool:
+	if not project_job.is_empty():
+		return false
+	editor.stop_preview()
+	editor.canvas.finish_stroke()
+	editor.canvas.editing_enabled = false
+	project_job = {"phase": phase, "tiles": 0, "total": 0, "cancelled": false,
+		"tree": get_tree(), "deadline": Time.get_ticks_usec() + 6000, "update": _update_project_job}
+	return true
+
+func _update_project_job() -> void:
+	if project_job.cancelled:
+		return
+	var progress := "%d blocos" % project_job.tiles
+	if project_job.total > 0:
+		progress = "%d / %d blocos" % [project_job.tiles, project_job.total]
+	project_dialog.dialog_text = "%s…\n%s" % [project_job.phase, progress]
+	if not project_dialog.visible:
+		project_dialog.popup_centered(Vector2i(380, 145))
+
+func _cancel_project_job() -> void:
+	if not project_job.is_empty():
+		project_job.cancelled = true
+		project_dialog.hide()
+
+func _finish_project_job() -> bool:
+	var cancelled: bool = project_job.cancelled
+	project_dialog.hide()
+	project_job.clear()
+	editor.canvas.editing_enabled = true
+	return cancelled
+
+func save_interactive(path: String) -> void:
+	var document: Resource = editor.canvas.document
+	if document == null:
+		show_error("Não há documento para salvar.")
+		return
+	if not _begin_project_job("Salvando projeto"):
+		return
+	var error := await Store.save_project_interactive(document, path, project_job)
+	if _finish_project_job():
+		pending_action = Callable()
+		return
+	_saved(path, error)
 
 func save_to(path: String) -> bool:
 	editor.stop_preview()
@@ -135,7 +195,9 @@ func save_to(path: String) -> bool:
 	if editor.canvas.document == null:
 		show_error("Não há documento para salvar.")
 		return false
-	var error := Store.save_project(editor.canvas.document, path)
+	return _saved(path, Store.save_project(editor.canvas.document, path))
+
+func _saved(path: String, error: String) -> bool:
 	if not error.is_empty():
 		pending_action = Callable()
 		show_error(error)
@@ -148,10 +210,19 @@ func save_to(path: String) -> bool:
 	_continue()
 	return true
 
+func open_interactive(path: String) -> void:
+	if not _begin_project_job("Abrindo projeto"):
+		return
+	var result := await Store.read_project_interactive(path, project_job)
+	if not _finish_project_job():
+		_opened(path, result)
+
 func open_from(path: String) -> bool:
 	editor.stop_preview()
 	editor.canvas.finish_stroke()
-	var result := Store.read_project(path)
+	return _opened(path, Store.read_project(path))
+
+func _opened(path: String, result: Dictionary) -> bool:
 	if result.has("error"):
 		show_error(result.error)
 		return false

@@ -1,5 +1,7 @@
 extends Control
 
+const PerfTrace = preload("res://scripts/validation/performance_trace.gd")
+
 signal cursor_moved(point: Vector2, inside: bool)
 signal tool_mode_changed
 signal view_changed
@@ -52,6 +54,7 @@ var preview_frame_id := -1
 var onion_enabled := false
 var onion_opacity := 0.25
 var onion_textures: Dictionary = {}
+var onion_context: Array = []
 var brush_color := Color("293b69")
 var brush_size := 20.0
 var brush_opacity := 1.0
@@ -66,8 +69,18 @@ var stroke_pressure_seen := false
 var textures: Dictionary = {}
 var dirty_tiles: Dictionary = {}
 var composite_images: Dictionary = {}
+# Recent final-art tiles for the loupe, including misses over empty canvas.
+const PICKER_CACHE_TILES := 64
+var picker_tiles: Dictionary = {}
+# Bound CPU images and GPU texture handles retained from playback.
+const PREVIEW_CACHE_TILES := 512
+var preview_cache: Dictionary = {}
+var preview_cache_tiles := 0
+const SKETCH_CACHE_TILES := 64
 var sketch_prefix_cache: Dictionary = {}
 var dirty_sketches: Dictionary = {}
+var canvas_art_context: Array = []
+var sketch_context: Dictionary = {}
 const MIN_ZOOM := 0.05
 const MAX_ZOOM := 16.0
 var document: Resource
@@ -88,23 +101,31 @@ func set_document(value: Resource) -> void:
 	_set_escape(false)
 	if document != null:
 		document.pixels_changed.disconnect(_pixels_changed)
-		document.layers_changed.disconnect(_layers_changed)
-		document.frames_changed.disconnect(_layers_changed)
+		document.sketch_patch_changed.disconnect(_sketch_patch_changed)
+		document.layers_changed.disconnect(_sync_layer_context)
+		document.frames_changed.disconnect(_sync_layer_context)
 		document.animation_changed.disconnect(_animation_changed)
 	document = value
+	_clear_preview_cache()
 	_bind_selection()
 	textures.clear()
 	composite_images.clear()
+	picker_tiles.clear()
 	sketch_prefix_cache.clear()
 	dirty_sketches.clear()
 	onion_textures.clear()
+	onion_context.clear()
 	dirty_tiles.clear()
 	if document != null:
 		document.pixels_changed.connect(_pixels_changed)
-		document.layers_changed.connect(_layers_changed)
-		document.frames_changed.connect(_layers_changed)
+		document.sketch_patch_changed.connect(_sketch_patch_changed)
+		document.layers_changed.connect(_sync_layer_context)
+		document.frames_changed.connect(_sync_layer_context)
 		document.animation_changed.connect(_animation_changed)
-		_pixels_changed(document.composite_keys(preview_frame_id, true, ctrl_held), true)
+		_layers_changed()
+	else:
+		canvas_art_context.clear()
+		sketch_context.clear()
 	fit_document()
 
 func fit_document() -> void:
@@ -153,32 +174,114 @@ func _on_resized() -> void:
 	else:
 		refresh()
 
-func _layers_changed() -> void:
+func _art_context() -> Array:
+	var frame: Resource = document.active_frame() if preview_frame_id < 0 else document.find_frame(preview_frame_id)
+	var context: Array = [frame]
+	for layer in document._frame_layers(preview_frame_id):
+		context.append([layer, layer.visible, layer.opacity])
+	return context
+
+func _sketch_context() -> Dictionary:
+	var context := {}
+	for layer in document._frame_layers(preview_frame_id):
+		if document.sketch_is_visible(layer, ctrl_held):
+			context[layer] = [document.sketch_color_for_layer(layer, preview_frame_id),
+				document.sketch_opacity_for_layer(layer, preview_frame_id)]
+	return context
+
+func _sync_layer_context() -> void:
+	if document == null:
+		return
+	_clear_preview_cache()
+	if _art_context() != canvas_art_context:
+		_layers_changed()
+		return
+	var next := _sketch_context()
+	for layer in document._frame_layers(preview_frame_id):
+		if next.get(layer) == sketch_context.get(layer):
+			continue
+		for key in layer.sketch_tiles:
+			sketch_prefix_cache.erase(key)
+			dirty_sketches.erase(Vector3i(layer.id, key.x, key.y))
+			dirty_tiles[key] = true
+	sketch_context = next
+	_bind_selection()
+	queue_redraw()
+
+func _layers_changed(mark_dirty := true) -> void:
 	_bind_selection()
 	if document == null:
 		return
+	canvas_art_context = _art_context()
+	sketch_context = _sketch_context()
 	textures.clear()
 	composite_images.clear()
+	picker_tiles.clear()
 	sketch_prefix_cache.clear()
 	dirty_sketches.clear()
-	onion_textures.clear()
 	dirty_tiles.clear()
-	_pixels_changed(document.composite_keys(preview_frame_id, true, ctrl_held), true)
+	if mark_dirty:
+		_pixels_changed(document.composite_keys(preview_frame_id, true, ctrl_held), true)
+	else:
+		queue_redraw()
 
 func _animation_changed() -> void:
-	onion_textures.clear()
+	_clear_preview_cache()
+	_sync_onion_context()
 	queue_redraw()
 
+func _clear_preview_cache() -> void:
+	preview_cache.clear()
+	preview_cache_tiles = 0
+
 func show_frame(identifier: int) -> void:
+	if preview_frame_id == identifier and identifier >= 0:
+		return
+	if preview_frame_id >= 0 and dirty_sketches.is_empty() and composite_images.size() <= PREVIEW_CACHE_TILES:
+		while preview_cache_tiles + composite_images.size() > PREVIEW_CACHE_TILES or preview_cache.size() >= 12:
+			var oldest: int = preview_cache.keys()[0]
+			preview_cache_tiles -= preview_cache[oldest].images.size()
+			preview_cache.erase(oldest)
+		preview_cache[preview_frame_id] = {"images": composite_images, "textures": textures, "dirty": dirty_tiles}
+		preview_cache_tiles += composite_images.size()
+		composite_images = {}
+		textures = {}
+		dirty_tiles = {}
 	preview_frame_id = identifier
-	_layers_changed()
+	if preview_cache.has(identifier):
+		var cached: Dictionary = preview_cache[identifier]
+		preview_cache_tiles -= cached.images.size()
+		preview_cache.erase(identifier)
+		_layers_changed(false)
+		composite_images = cached.images
+		textures = cached.textures
+		dirty_tiles = cached.dirty
+	else:
+		_layers_changed()
+
+func _sketch_patch_changed(keys: Array, layer: Resource, frame_id: int) -> void:
+	_clear_preview_cache()
+	var shown: int = document.active_frame_id if preview_frame_id < 0 else preview_frame_id
+	if frame_id != shown or not document.sketch_is_visible(layer, ctrl_held):
+		return
+	for key in keys:
+		var prefix: Dictionary = sketch_prefix_cache.get(key, {})
+		if not prefix.is_empty() and prefix.layer == layer and layer.sketch_tiles.has(key):
+			dirty_sketches[Vector3i(layer.id, key.x, key.y)] = true
+		else:
+			if prefix.get("layer") != layer:
+				sketch_prefix_cache.erase(key)
+			dirty_tiles[key] = true
+	queue_redraw()
 
 func _pixels_changed(keys: Array, invalidate_all := false) -> void:
+	if not invalidate_all and not keys.is_empty():
+		_clear_preview_cache()
 	if not invalidate_all and stroke != null and stroke.plane == "sketch":
 		for key in keys:
 			var cache_key := Vector3i(stroke.layer.id, key.x, key.y)
 			var damage: Variant = true
-			if not stroke.finishing and stroke.modified_bounds.has_area():
+			if stroke.modified_bounds.has_area():
 				var tile := Rect2i(key * Document.TILE_SIZE, Vector2i.ONE * Document.TILE_SIZE)
 				damage = stroke.modified_bounds.intersection(tile)
 				damage.position -= tile.position
@@ -189,19 +292,21 @@ func _pixels_changed(keys: Array, invalidate_all := false) -> void:
 		queue_redraw()
 		return
 	for key in keys:
+		picker_tiles.erase(key)
 		sketch_prefix_cache.erase(key)
-	var partial: bool = not invalidate_all and stroke != null and stroke.plane == "shadow" and not stroke.finishing and stroke.modified_bounds.has_area()
-	var square := Rect2i()
+	var partial: bool = not invalidate_all and stroke != null and stroke.modified_bounds.has_area()
+	var affected := Rect2i()
 	if partial:
-		var bounds: Rect2i = stroke.modified_bounds
-		var side := maxi(bounds.size.x, bounds.size.y)
-		square = Rect2i(bounds.position - (Vector2i(side, side) - bounds.size) / 2, Vector2i(side, side))
+		affected = stroke.modified_bounds
+		if stroke.plane == "shadow":
+			var side := maxi(affected.size.x, affected.size.y)
+			affected = Rect2i(affected.position - (Vector2i(side, side) - affected.size) / 2, Vector2i(side, side))
 	for key in keys:
 		if not partial or (dirty_tiles.has(key) and dirty_tiles[key] is bool):
 			dirty_tiles[key] = true
 		else:
 			var tile := Rect2i(key * Document.TILE_SIZE, Vector2i.ONE * Document.TILE_SIZE)
-			var region := square.intersection(tile)
+			var region := affected.intersection(tile)
 			if region.has_area():
 				region.position -= tile.position
 				dirty_tiles[key] = dirty_tiles[key].merge(region) if dirty_tiles.has(key) else region
@@ -219,6 +324,7 @@ func _set_ctrl(value: bool) -> void:
 	if document != null and not document.show_all_sketches:
 		for layer in document._frame_layers(preview_frame_id):
 			if not layer.sketch_visible:
+				_clear_preview_cache()
 				_layers_changed()
 				break
 	queue_redraw()
@@ -260,12 +366,15 @@ func _set_alt(value: bool) -> void:
 		_update_picker((get_local_mouse_position() - offset) / zoom, false)
 
 func _update_picker(point: Vector2, choose: bool) -> void:
+	var picker_started := PerfTrace.begin()
 	picker_point = Vector2i(point.floor())
 	if document == null:
 		return
 	var image := Image.create(48, 32, false, Image.FORMAT_RGBA8)
 	var tile_cache: Dictionary = {}
+	var sample_started := PerfTrace.begin()
 	var color: Color = document.get_pixel(picker_point)
+	PerfTrace.end("picker_sample", sample_started)
 	for y in range(32):
 		for x in range(48):
 			var absolute := picker_point + Vector2i(x - 24, y - 16)
@@ -273,7 +382,12 @@ func _update_picker(point: Vector2, choose: bool) -> void:
 			if document.contains_pixel(absolute):
 				var key := Vector2i(absolute.x / 64, absolute.y / 64)
 				if not tile_cache.has(key):
-					tile_cache[key] = document.composite_tile(key)
+					if not picker_tiles.has(key):
+						if picker_tiles.size() >= PICKER_CACHE_TILES:
+							picker_tiles.erase(picker_tiles.keys()[0])
+						picker_tiles[key] = document.composite_tile(key)
+						PerfTrace.count("picker_tile_compositions")
+					tile_cache[key] = picker_tiles[key]
 				if tile_cache[key] != null:
 					sample = tile_cache[key].get_pixel(absolute.x % 64, absolute.y % 64)
 			var background := Color("a0a7b4") if (x / 4 + y / 4) % 2 == 0 else Color("d0d4dc")
@@ -284,6 +398,7 @@ func _update_picker(point: Vector2, choose: bool) -> void:
 			image.set_pixel(24 + i, 16, Color.WHITE)
 			image.set_pixel(24, 16 + i, Color.BLACK)
 	picker_sample.emit(image, color, picker_point)
+	PerfTrace.end("picker", picker_started)
 	if choose and document.contains_pixel(picker_point) and color.a > 0:
 		brush_color = Color(color.r, color.g, color.b, 1)
 		color_picked.emit(brush_color)
@@ -525,11 +640,14 @@ func _input(event: InputEvent) -> void:
 			stroke_pressure_seen = false
 			last_pressure = 0
 			return
+		var input_started := PerfTrace.begin()
 		_sample_motion(event)
+		PerfTrace.end("motion_sampling", input_started)
 		if not stroke_has_samples:
 			stroke.set_erasing(_erasing())
 		stroke.add_point((event.position - global_position - offset) / zoom, _effective_pressure(), not stroke_has_samples)
 		stroke_has_samples = true
+		PerfTrace.end("motion_dispatch", input_started)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and not event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -596,7 +714,26 @@ func _draw() -> void:
 		var marker := offset + snap_point(hover_point) * zoom
 		draw_arc(marker, 5, 0, TAU, 16, Color("ff8a3d"), 2.0, true)
 
+func _sync_onion_context() -> void:
+	if document == null:
+		return
+	var next: Array = []
+	var index: int = document.frames.find(document.active_frame())
+	for neighbor in [index - 1, index + 1]:
+		if neighbor < 0 or neighbor >= document.frames.size():
+			next.append(null)
+			continue
+		var frame: Resource = document.frames[neighbor]
+		var sources: Array = [frame, frame.art_revision]
+		for layer in frame.layers:
+			sources.append([layer, layer.visible, layer.opacity])
+		next.append(sources)
+	if next != onion_context:
+		onion_context = next
+		onion_textures.clear()
+
 func _draw_onion(visible: Rect2) -> void:
+	_sync_onion_context()
 	var index: int = document.frames.find(document.active_frame())
 	for neighbor in [index - 1, index + 1]:
 		if neighbor < 0 or neighbor >= document.frames.size():
@@ -899,19 +1036,26 @@ func _update_composites(visible: Rect2) -> void:
 			continue
 		var damage: Variant = dirty_tiles[key]
 		if damage is Rect2i and composite_images.has(key):
+			var composition_started := PerfTrace.begin()
 			document.update_composite_tile(composite_images[key], key, damage, preview_frame_id, true, ctrl_held)
-			textures[key].update(composite_images[key])
+			PerfTrace.end("composition", composition_started)
+			PerfTrace.count("composed_pixels", damage.get_area())
+			_update_texture(key, composite_images[key])
 		else:
+			var composition_started := PerfTrace.begin()
 			var composite: Image = document.composite_tile(key, preview_frame_id, true, ctrl_held)
+			PerfTrace.end("composition", composition_started)
+			PerfTrace.count("full_tile_compositions")
+			if not dirty_sketches.is_empty():
+				for cache_key in dirty_sketches.keys():
+					if cache_key.y == key.x and cache_key.z == key.y:
+						dirty_sketches.erase(cache_key)
 			if composite == null:
 				textures.erase(key)
 				composite_images.erase(key)
 			else:
 				composite_images[key] = composite
-				if textures.has(key):
-					textures[key].update(composite)
-				else:
-					textures[key] = ImageTexture.create_from_image(composite)
+				_update_texture(key, composite)
 		dirty_tiles.erase(key)
 	_update_sketches(visible)
 
@@ -923,22 +1067,36 @@ func _update_sketches(visible: Rect2) -> void:
 			continue
 		var cache: Dictionary = sketch_prefix_cache.get(key, {})
 		if cache.is_empty() or cache.layer.id != cache_key.x:
+			var cache_started := PerfTrace.begin()
 			cache = document.prepare_sketch_tile(key, cache_key.x, preview_frame_id, ctrl_held)
+			if not sketch_prefix_cache.has(key) and sketch_prefix_cache.size() >= SKETCH_CACHE_TILES:
+				sketch_prefix_cache.erase(sketch_prefix_cache.keys()[0])
 			sketch_prefix_cache[key] = cache
+			PerfTrace.end("sketch_cache_preparation", cache_started)
+			PerfTrace.count("sketch_cache_rebuilds")
 		var image: Image = composite_images.get(key)
 		var damage: Variant = dirty_sketches[cache_key]
 		var bounds := Rect2i(0, 0, Document.TILE_SIZE, Document.TILE_SIZE)
 		if image == null:
 			image = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RGBA8)
-		elif damage is Rect2i:
+		if damage is Rect2i:
 			bounds = damage.intersection(bounds)
+		var composition_started := PerfTrace.begin()
 		if cache.is_empty():
 			document.update_composite_tile(image, key, bounds, preview_frame_id, true, ctrl_held)
 		else:
 			document.update_sketch_tile(image, cache, bounds)
+		PerfTrace.end("composition", composition_started)
+		PerfTrace.count("composed_pixels", bounds.get_area())
 		composite_images[key] = image
-		if textures.has(key):
-			textures[key].update(image)
-		else:
-			textures[key] = ImageTexture.create_from_image(image)
+		_update_texture(key, image)
 		dirty_sketches.erase(cache_key)
+
+func _update_texture(key: Vector2i, image: Image) -> void:
+	var upload_started := PerfTrace.begin()
+	if textures.has(key):
+		textures[key].update(image)
+	else:
+		textures[key] = ImageTexture.create_from_image(image)
+	PerfTrace.end("texture_submission", upload_started)
+	PerfTrace.count("texture_bytes", image.get_width() * image.get_height() * 4)

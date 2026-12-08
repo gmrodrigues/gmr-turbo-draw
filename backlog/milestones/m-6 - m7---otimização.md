@@ -13,7 +13,7 @@ A paleta continua calculada somente a partir das subcamadas de pintura visíveis
 
 Critério de conclusão: comparar p50/p95/p99 e memória no mesmo ambiente, validar fidelidade das ferramentas e testar Linux, Web e Wacom CTL-4100. Testes sintéticos, desempenho de processamento e latência física percebida devem ser registrados separadamente. Metas quantitativas serão definidas com base na nova linha de base, sem tratar resultados antigos como medições atuais.
 
-Esta milestone organiza trabalho futuro; nenhuma otimização é considerada implementada pela criação das tarefas.
+O [relatório de validação](../../docs/validation/M7.md) reúne as medições antes e depois, limitações e evidências dos testes.
 
 ## Ordem de execução
 
@@ -25,4 +25,4 @@ Esta milestone organiza trabalho futuro; nenhuma otimização é considerada imp
 6. **DRAW-19:** melhorar abertura e salvamento de projetos grandes, reaproveitando a pendência da M5.
 7. **DRAW-56:** consolidar ganhos e regressões em Linux, Web e teste físico Wacom.
 
-As dependências das tarefas definem quais frentes podem avançar após a linha de base. Todas começam em **To Do**; criação do planejamento não representa execução ou validação das otimizações.
+Os cards registram o estado de cada frente e os critérios verificados.
