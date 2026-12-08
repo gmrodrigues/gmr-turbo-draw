@@ -55,7 +55,7 @@ func set_erasing(value: bool) -> void:
 	pressure_mode = 1 if broad_pressure else original_pressure_mode
 
 func add_point(point: Vector2, pressure: float, first := false) -> void:
-	if not sketch and not layer.visible:
+	if not layer.reference_scene.is_empty() or (not sketch and not layer.visible):
 		return
 	modified.clear()
 	modified_bounds = Rect2i()
@@ -87,7 +87,7 @@ func add_point(point: Vector2, pressure: float, first := false) -> void:
 	PerfTrace.end("rasterization", raster_started)
 	previous = point
 	previous_pressure = effective
-	document.pixels_changed.emit(modified.keys())
+	_emit_damage(modified.keys())
 
 func _clip_segment(from: Vector2, to: Vector2) -> Array:
 	var bounds := Rect2(Vector2.ZERO, Vector2(document.dimensions)).grow(diameter / 2.0 + 1)
@@ -168,7 +168,7 @@ func _stamp_tile(key: Vector2i, region: Rect2i, center: Vector2, radius: float, 
 		modified[key] = true
 
 func fill_polygon(points: PackedVector2Array) -> void:
-	if (not sketch and not layer.visible) or points.size() < 3:
+	if not layer.reference_scene.is_empty() or (not sketch and not layer.visible) or points.size() < 3:
 		return
 	modified.clear()
 	var bounds := Rect2(points[0], Vector2.ZERO)
@@ -236,7 +236,7 @@ func fill_polygon(points: PackedVector2Array) -> void:
 			var cover := minf(row[x - x0], 1.0)
 			if cover > 0.001:
 				_paint_pixel(x, y, cover * opacity)
-	document.pixels_changed.emit(modified.keys())
+	_emit_damage(modified.keys())
 
 func _paint_pixel(x: int, y: int, alpha: float) -> void:
 	if selection.active:
@@ -300,6 +300,12 @@ func finish() -> void:
 	# change needs another notification at the end of the gesture.
 	if not removed.is_empty():
 		modified_bounds = Rect2i()
-		document.pixels_changed.emit(removed)
+		_emit_damage(removed)
 	PerfTrace.count("history_tiles", after.size())
 	PerfTrace.end("stroke_finish", finish_started)
+
+func _emit_damage(keys: Array) -> void:
+	if plane in Document.Layer.SURFACE_PLANES:
+		document.surface_changed.emit(keys, frame_id)
+	else:
+		document.pixels_changed.emit(keys)

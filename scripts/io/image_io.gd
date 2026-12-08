@@ -26,10 +26,12 @@ static func read_png_layer(path: String, dimensions: Vector2i) -> Dictionary:
 	return {"tiles": tiles, "name": path.get_file().get_basename().left(128)}
 
 static func export_png(document: Resource, path: String) -> String:
+	return write_png(document.composite_image(), path)
+
+static func write_png(image: Image, path: String) -> String:
 	if path.is_empty() or not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(path.get_base_dir())):
 		return "A pasta de destino não existe. Escolha um local para exportar."
 	var temp := Store.temporary_path(path)
-	var image: Image = document.composite_image()
 	var error := image.save_png(temp)
 	if error == OK:
 		error = DirAccess.rename_absolute(temp, path)

@@ -1,7 +1,7 @@
 ---
 id: DRAW-57
 title: Definir contratos e validar protótipo de composição 2D e 3D
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-08T12:40:00Z'
 labels:
@@ -24,7 +24,13 @@ Investigar SubViewport com alpha e composição na pilha raster atual. Fixar con
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Registrar decisão de arquitetura e protótipo visual com 2D abaixo e acima de duas camadas 3D independentes, zoom e pan.
-- [ ] #2 Definir limites de objetos, peças, parâmetros e arquivos e metas p50/p95/p99 e memória a partir de cenas 0/1/10/50 objetos em Linux e Web.
-- [ ] #3 Especificar matriz de presets e parâmetros por família, rig rígido versus esquelético, limites de pose e critérios de fidelidade visual.
+- [x] #1 Registrar decisão de arquitetura e protótipo visual com 2D abaixo e acima de duas camadas 3D independentes, zoom e pan.
+- [x] #2 Definir limites de objetos, peças, parâmetros e arquivos e metas p50/p95/p99 e memória a partir de cenas 0/1/10/50 objetos em Linux e Web.
+- [x] #3 Especificar matriz de presets e parâmetros por família, rig rígido versus esquelético, limites de pose e critérios de fidelidade visual.
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Contrato da cena validada, composição de duas referências, câmera e orçamentos de render medidos com 0, 1, 10 e 50 primitivas. A matriz de famílias descreve critérios para a futura biblioteca. [Relatório M8](../../docs/validation/M8.md).
+<!-- SECTION:NOTES:END -->

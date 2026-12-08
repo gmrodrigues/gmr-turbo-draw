@@ -1,7 +1,10 @@
 extends Control
 
+const ReferenceRender = preload("res://scripts/drawing/reference_render.gd")
+const ProjectStore = preload("res://scripts/io/project_store.gd")
 const DrawingDocument = preload("res://scripts/model/drawing_document.gd")
 const PenDiagnostics = preload("res://scripts/drawing/pen_diagnostics.gd")
+const LightingPanel = preload("res://scripts/ui/lighting_panel.gd")
 const LayerPanel = preload("res://scripts/ui/layer_panel.gd")
 const FileWorkflow = preload("res://scripts/ui/file_workflow.gd")
 const Timeline = preload("res://scripts/ui/timeline.gd")
@@ -33,6 +36,10 @@ var size_input: SpinBox
 var opacity_input: SpinBox
 var pressure_input: OptionButton
 var layer_panel: VBoxContainer
+var reference_dialog: AcceptDialog
+var reference_text: TextEdit
+var reference_error: Label
+var lighting_panel: VBoxContainer
 var files: Node
 var timeline: VBoxContainer
 var playback: Node
@@ -88,8 +95,11 @@ func _ready() -> void:
 	popup.add_item("Salvar como · Ctrl+Shift+S", 4)
 	popup.add_separator()
 	popup.add_item("Importar PNG como camada", 5)
-	popup.add_item("Exportar PNG do quadro", 6)
-	popup.add_item("Exportar sequência PNG", 7)
+	popup.add_item("Exportar PNG da cor base", 6)
+	popup.add_item("Exportar sequência PNG da cor base", 7)
+	popup.add_item("Exportar PNG iluminado", 8)
+	popup.add_item("Exportar sequência iluminada", 9)
+	popup.add_item("Exportar canais de iluminação ZIP", 10)
 	popup.add_separator()
 	popup.add_item("Sair", 2)
 	popup.id_pressed.connect(_file_menu)
@@ -210,7 +220,12 @@ func _ready() -> void:
 	panel.add_child(HSeparator.new())
 	layer_panel = LayerPanel.new()
 	layer_panel.operation_requested.connect(_edit_action)
+	layer_panel.reference_editor_requested.connect(_open_reference_editor)
+	layer_panel.reference_raster_requested.connect(_raster_reference)
 	panel.add_child(layer_panel)
+	lighting_panel = LightingPanel.new()
+	lighting_panel.canvas = canvas
+	panel.add_child(lighting_panel)
 	canvas.sketch_override_changed.connect(layer_panel.set_sketch_override)
 	panel.add_child(HSeparator.new())
 	_build_grid_panel(panel)
@@ -251,6 +266,7 @@ func _ready() -> void:
 	files = FileWorkflow.new()
 	add_child(files)
 	files.setup(self)
+	lighting_panel.files = files
 	help_guide = HelpGuide.new()
 	add_child(help_guide)
 	help_guide.setup(self)
@@ -530,10 +546,19 @@ func _pen_sample(info: Dictionary) -> void:
 
 func _start_pen_test() -> void:
 	diagnostics.start()
-	show_new_document()
-	width_input.text = "1024"
-	height_input.text = "768"
-	create_document()
+	var example_path := OS.get_environment("TURBO_DRAW_PEN_PROJECT")
+	if not example_path.is_empty():
+		var example := ProjectStore.read_project(example_path)
+		if example.has("error"):
+			push_error(example.error)
+		else:
+			install_document(example.document, "")
+			lighting_panel.expanded.button_pressed = true
+	if canvas.document == null:
+		show_new_document()
+		width_input.text = "1024"
+		height_input.text = "768"
+		create_document()
 	size_input.value = 40
 	print("PEN_TEST_REPORT: ", ProjectSettings.globalize_path(diagnostics.path))
 
@@ -547,6 +572,7 @@ func install_document(document: Resource, path: String) -> void:
 	if canvas.document != null:
 		canvas.document.history_changed.disconnect(_update_history)
 	canvas.set_document(document)
+	lighting_panel.bind(document)
 	files.document_path = path
 	color_history.set_document(document)
 	choose_color(document.last_chosen_color)
@@ -589,6 +615,57 @@ func _file_menu(id: int) -> void:
 			files.choose("export")
 		7:
 			files.choose_sequence()
+		8:
+			files.choose("export_lit")
+		9:
+			files.choose_sequence(true)
+		10:
+			files.choose("export_surface")
+
+func _open_reference_editor() -> void:
+	if canvas.document == null or canvas.document.active_layer().reference_scene.is_empty():
+		return
+	canvas.finish_stroke()
+	if reference_dialog == null:
+		reference_dialog = AcceptDialog.new()
+		reference_dialog.title = "Cena de referência 3D"
+		reference_dialog.ok_button_text = "Aplicar"
+		reference_dialog.dialog_hide_on_ok = false
+		var fields := VBoxContainer.new()
+		reference_dialog.add_child(fields)
+		reference_text = TextEdit.new()
+		reference_text.custom_minimum_size = Vector2(570, 340)
+		fields.add_child(reference_text)
+		reference_error = Label.new()
+		fields.add_child(reference_error)
+		reference_dialog.confirmed.connect(_apply_reference_editor)
+		add_child(reference_dialog)
+	reference_error.text = ""
+	reference_text.text = JSON.stringify(canvas.document.active_layer().reference_scene, "	")
+	reference_dialog.popup_centered()
+
+func _apply_reference_editor() -> void:
+	var value: Variant = JSON.parse_string(reference_text.text)
+	if not value is Dictionary or not canvas.document.change_reference(value):
+		reference_error.text = "Cena inválida. Confira câmera, luz, IDs e transformações."
+		return
+	reference_dialog.hide()
+
+func _raster_reference() -> void:
+	var document: Resource = canvas.document
+	if document == null:
+		return
+	var layer: Resource = document.active_layer()
+	if layer.reference_scene.is_empty():
+		return
+	var scene: Dictionary = layer.reference_scene.duplicate(true)
+	var image := await ReferenceRender.render(scene, document.dimensions, get_tree())
+	if image == null:
+		files.show_error("Não foi possível renderizar a referência.")
+		return
+	if canvas.document != document or document.active_layer() != layer or layer.reference_scene != scene:
+		return
+	document.add_layer((layer.name + " (2D)").left(128), ReferenceRender.split_tiles(image), {}, layer.visible, layer.opacity)
 
 func _edit_action(action: Callable) -> void:
 	stop_preview()
@@ -599,8 +676,28 @@ func toggle_preview() -> void:
 	canvas.finish_stroke()
 	if playback.playing:
 		playback.stop()
-	else:
-		playback.start()
+		return
+	if files.needs_reference_export() and not await _prepare_reference_playback():
+		return
+	playback.start()
+
+func _prepare_reference_playback() -> bool:
+	if not files._begin_project_job("Preparando referências 3D"):
+		return false
+	var document: Resource = canvas.document
+	files._update_project_job()
+	var ready := true
+	for frame in document.frames:
+		if files.project_job.cancelled:
+			break
+		if document.frame_has_references(frame) and not await ReferenceRender.prepare_frame(document, frame, get_tree()):
+			ready = false
+			break
+	if files._finish_project_job():
+		return false
+	if not ready:
+		files.show_error("Não foi possível preparar o render 3D da animação.")
+	return ready
 
 func stop_preview() -> void:
 	if playback != null:
@@ -609,6 +706,7 @@ func stop_preview() -> void:
 func _preview_changed() -> void:
 	call_deferred("_update_context")
 	canvas.editing_enabled = not playback.playing
+	lighting_panel.refresh()
 	timeline.playing = playback.playing
 	timeline.refresh()
 	layer_panel.editing_enabled = not playback.playing

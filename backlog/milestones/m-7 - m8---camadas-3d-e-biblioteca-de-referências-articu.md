@@ -19,7 +19,7 @@ A biblioteca terá pelo menos um preset funcional de cada família e variações
 
 Medir custo com zero, uma e múltiplas camadas 3D, incluindo cenas de 1, 10 e 50 referências, em Linux e Web/Compatibility. Definir metas a partir da linha de base antes da implementação; registrar p50/p95/p99, memória e resolução. Projeto 2D sem camada 3D não deve criar viewport 3D nem sofrer regressão além da tolerância acordada. Validar interação gráfica e Wacom separadamente dos testes headless.
 
-Todas as tarefas começam em To Do. Esta milestone registra planejamento, sem implementação ou validação de funcionalidade. Não exige concluir toda a M7 antes de começar; a medição e a integração devem preservar seu trabalho e revelar regressões.
+O [contrato de integração](../../docs/validation/M8.md) registra a camada 3D inicial, a prévia mista e os ensaios de render. O catálogo, os modelos por família e a edição visual detalhada seguem no backlog. Não exige concluir toda a M7 antes de começar; a medição e a integração devem preservar seu trabalho e revelar regressões.
 
 ## Sequência
 

@@ -260,6 +260,8 @@ func run() -> void:
 	await process_frame
 	app.files.file_dialog.get_ok_button().pressed.emit()
 	await process_frame
+	while not app.files.project_job.is_empty():
+		await process_frame
 	check(FileAccess.file_exists(ui_path) and not current.is_modified(), "Confirmação no seletor salva projeto e limpa a marca de alteração")
 	check(app.files.document_path == ui_path and not "*" in app.document_info.text, "Caminho e título atualizados após salvar")
 	gesture(Vector2(30, 120), Vector2(300, 120))

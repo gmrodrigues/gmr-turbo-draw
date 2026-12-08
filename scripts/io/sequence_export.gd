@@ -56,6 +56,11 @@ static func _failed(stage: String, message: String) -> Dictionary:
 	return {"error": message}
 
 static func export_sequence(document: Resource, path: String, overwrite := false, write_frame: Callable = Callable()) -> Dictionary:
+	var operation: Callable = export_rendered_sequence
+	return operation.call(document, path, overwrite, write_frame)
+
+static func export_rendered_sequence(document: Resource, path: String, overwrite := false,
+		write_frame: Callable = Callable(), render_frame: Callable = Callable()) -> Dictionary:
 	if path.is_empty() or not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(path.get_base_dir())):
 		return {"error": "Escolha uma pasta pai existente para a sequência."}
 	if FileAccess.file_exists(path):
@@ -74,7 +79,13 @@ static func export_sequence(document: Resource, path: String, overwrite := false
 	for index in range(document.frames.size()):
 		var frame: Resource = document.frames[index]
 		var name := "frame_%04d.png" % (index + 1)
-		var image: Image = document.composite_image(frame.id)
+		var image: Image
+		if render_frame.is_valid():
+			image = await render_frame.call(document, frame)
+		else:
+			image = document.composite_image(frame.id)
+		if image == null:
+			return _failed(stage, "Falha ao renderizar o quadro %d." % (index + 1))
 		var destination := stage.path_join(name)
 		var error: int = write_frame.call(image, destination) if write_frame.is_valid() else image.save_png(destination)
 		if error != OK:

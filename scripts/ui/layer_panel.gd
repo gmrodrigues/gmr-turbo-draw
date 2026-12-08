@@ -1,6 +1,8 @@
 extends VBoxContainer
 
 signal operation_requested(action: Callable)
+signal reference_editor_requested
+signal reference_raster_requested
 var document: Resource
 var listing: ItemList
 var name_input: LineEdit
@@ -17,6 +19,10 @@ var add_button: Button
 var delete_button: Button
 var up_button: Button
 var down_button: Button
+var reference_add: Button
+var reference_edit: Button
+var reference_copy: Button
+var reference_raster: Button
 var hint: Label
 var updating := false
 var editing_enabled := true
@@ -44,6 +50,17 @@ func _ready() -> void:
 	for control in [add_button, delete_button, up_button, down_button]:
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(control)
+	var reference_row := HBoxContainer.new()
+	add_child(reference_row)
+	reference_add = _button("+ 3D", func(): _operate(func(): document.add_reference_layer()))
+	reference_edit = _button("Cena", func(): reference_editor_requested.emit())
+	reference_edit.tooltip_text = "Editar câmera, luz própria e objetos da cena 3D"
+	reference_copy = _button("Copiar", func(): _operate(func(): document.duplicate_reference_layer()))
+	reference_copy.tooltip_text = "Duplicar a cena como referência 3D independente"
+	reference_raster = _button("Raster", func(): reference_raster_requested.emit())
+	reference_raster.tooltip_text = "Copiar a aparência 3D para uma nova camada 2D"
+	for button in [reference_add, reference_edit, reference_copy, reference_raster]:
+		reference_row.add_child(button)
 	name_input = LineEdit.new()
 	name_input.placeholder_text = "Nome da camada · Enter"
 	name_input.max_length = 128
@@ -186,6 +203,10 @@ func refresh() -> void:
 		else:
 			control.disabled = document == null
 	add_button.disabled = document == null or document.layers.size() >= 128
+	reference_add.disabled = add_button.disabled
+	reference_edit.disabled = true
+	reference_copy.disabled = true
+	reference_raster.disabled = true
 	delete_button.disabled = document == null or document.layers.size() == 1
 	up_button.disabled = true
 	down_button.disabled = true
@@ -197,6 +218,12 @@ func refresh() -> void:
 			if layer.id == document.active_layer_id:
 				listing.select(index)
 		var layer: Resource = document.active_layer()
+		if not layer.reference_scene.is_empty():
+			reference_edit.disabled = false
+			reference_copy.disabled = add_button.disabled
+			reference_raster.disabled = add_button.disabled
+			sketch_input.disabled = true
+			sketch_opacity_input.editable = false
 		name_input.text = layer.name
 		visible_input.button_pressed = layer.visible
 		sketch_input.button_pressed = layer.sketch_visible
@@ -208,12 +235,15 @@ func refresh() -> void:
 		var position: int = document.layers.find(layer)
 		up_button.disabled = position == document.layers.size() - 1
 		down_button.disabled = position == 0
-		hint.text = "Camada oculta: desenho final bloqueado. Ctrl esboça." if not layer.visible else ""
+		if not layer.reference_scene.is_empty():
+			hint.text = "Referência 3D. Selecione ou crie uma camada 2D para desenhar."
+		else:
+			hint.text = "Camada oculta: desenho final bloqueado. Ctrl esboça." if not layer.visible else ""
 	else:
 		name_input.text = ""
 		hint.text = "Crie ou abra um documento."
 	if not editing_enabled:
-		for control in [add_button, delete_button, up_button, down_button, visible_input, sketch_input, all_sketches_input, current_sketch_color_input, other_sketch_color_input]:
+		for control in [add_button, delete_button, up_button, down_button, reference_add, reference_edit, reference_copy, reference_raster, visible_input, sketch_input, all_sketches_input, current_sketch_color_input, other_sketch_color_input]:
 			control.disabled = true
 		name_input.editable = false
 		opacity_input.editable = false

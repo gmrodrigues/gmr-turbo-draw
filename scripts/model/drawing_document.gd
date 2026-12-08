@@ -3,13 +3,19 @@ extends Resource
 signal pixels_changed(keys: Array)
 signal sketch_patch_changed(keys: Array, layer: Resource, frame_id: int)
 signal paint_changed
+signal lighting_changed
+signal reference_rendered(keys: Array, frame_id: int)
+signal reference_changed
+signal surface_changed(keys: Array, frame_id: int)
 signal history_changed
 signal layers_changed
 signal frames_changed
 signal animation_changed
 const Frame = preload("res://scripts/model/drawing_frame.gd")
 const MAX_FRAMES := 240
+const ReferenceScene = preload("res://scripts/model/reference_scene.gd")
 const Layer = preload("res://scripts/model/drawing_layer.gd")
+const Surface = preload("res://scripts/drawing/surface_maps.gd")
 const TILE_SIZE := 64
 const SKETCH_PREFIX_BLOCK := 8
 const PerfTrace = preload("res://scripts/validation/performance_trace.gd")
@@ -179,19 +185,157 @@ func _composite_state(sources: Array, local: Vector2i, paint := Vector4.ZERO, in
 			ink += contribution
 	return [paint, ink]
 
-func _tile_sources(key: Vector2i, frame_id: int, include_sketches: bool, force_sketches: bool) -> Array:
+func _tile_sources(key: Vector2i, frame_id: int, include_sketches: bool, force_sketches: bool, lighting := false, include_references := true) -> Array:
 	var sources: Array = []
 	for layer in _frame_layers(frame_id):
+		if not layer.reference_scene.is_empty():
+			if include_references and layer.visible and layer.opacity > 0 and layer.reference_tiles.has(key):
+				sources.append({"kind": "reference", "image": layer.reference_tiles[key], "opacity": layer.opacity, "tint": null})
+			continue
 		if layer.visible and layer.opacity > 0:
 			for kind in ["paint", "shadow"]:
 				var plane: Dictionary = layer.plane_tiles(kind)
 				if plane.has(key):
-					sources.append({"kind": kind, "image": plane[key], "opacity": layer.opacity, "tint": null})
+					var source := {"kind": kind, "image": plane[key], "opacity": layer.opacity, "tint": null}
+					if lighting and kind == "paint":
+						source["receives_light"] = layer.paint_receives_light
+						source["layer"] = layer
+					sources.append(source)
 		if include_sketches and sketch_is_visible(layer, force_sketches) and layer.sketch_tiles.has(key):
 			sources.append({"kind": "sketch", "layer_id": layer.id, "image": layer.sketch_tiles[key], "opacity": sketch_opacity_for_layer(layer, frame_id), "tint": sketch_color_for_layer(layer, frame_id)})
 		if layer.visible and layer.opacity > 0 and layer.tiles.has(key):
-			sources.append({"kind": "line", "image": layer.tiles[key], "opacity": layer.opacity, "tint": null})
+			var source := {"kind": "line", "image": layer.tiles[key], "opacity": layer.opacity, "tint": null}
+			if lighting:
+				source["receives_light"] = layer.line_receives_light
+			sources.append(source)
 	return sources
+
+# Two premultiplied planes after normal layer occlusion and artistic shadows.
+func lighting_tile(key: Vector2i, frame_id := -1, include_sketches := true, force_sketches := false,
+		include_surfaces := false, existing: Array[Image] = [], damage := Rect2i()) -> Array[Image]:
+	var sources := _tile_sources(key, frame_id, include_sketches, force_sketches, true)
+	if sources.is_empty():
+		return []
+	var groups: Array[Resource] = []
+	var normal_detail: Array[bool] = []
+	if include_surfaces:
+		for source in sources:
+			if source.kind != "paint" or not source.receives_light:
+				continue
+			var layer: Resource = source.layer
+			var detailed := Surface.has_normal_detail(layer, key)
+			if detailed or layer.specular_strength > 0.0 or layer.reflectance_tiles.has(key):
+				source["surface_index"] = groups.size()
+				groups.append(layer)
+				normal_detail.append(detailed)
+	var region := Rect2i(0, 0, TILE_SIZE, TILE_SIZE)
+	var columns := mini(16, groups.size())
+	var rows := ceili(float(groups.size()) / columns) if columns > 0 else 0
+	var atlas_size := Vector2i(columns, rows) * TILE_SIZE
+	var images: Array[Image] = []
+	var reusable := damage.has_area() and existing.size() == (2 if columns == 0 else 5)
+	if reusable and columns > 0:
+		reusable = existing[2].get_size() == atlas_size
+	if reusable:
+		images = existing
+		region = region.intersection(damage)
+	else:
+		for extent in [Vector2i.ONE * TILE_SIZE, Vector2i.ONE * TILE_SIZE]:
+			images.append(Image.create(extent.x, extent.y, false, Image.FORMAT_RGBA8))
+		if columns > 0:
+			for index in range(3):
+				images.append(Image.create(atlas_size.x, atlas_size.y, false, Image.FORMAT_RGBA8))
+	var origin := key * TILE_SIZE
+	var offsets: Array[Vector2i] = []
+	for index in range(groups.size()):
+		var cell := Vector2i(index % columns, index / columns) * TILE_SIZE
+		offsets.append(cell)
+		if reusable:
+			images[2].fill_rect(Rect2i(region.position + cell, region.size), Color(0, 0, 0, 0))
+	for y in range(region.position.y, region.end.y):
+		for x in range(region.position.x, region.end.x):
+			var local := Vector2i(x, y)
+			var parts := _lighting_state(sources, local, groups.size())
+			var lit := parts[0]
+			var bypass := parts[1]
+			images[0].set_pixelv(local, Color(lit.x, lit.y, lit.z, lit.w))
+			images[1].set_pixelv(local, Color(bypass.x, bypass.y, bypass.z, bypass.w))
+			var point := origin + local
+			for index in range(groups.size()):
+				var art := parts[index + 2]
+				if art.w <= 0.0:
+					continue
+				var pixel := local + offsets[index]
+				var group := groups[index]
+				var normal := Vector3(0.5, 0.5, 1.0)
+				if normal_detail[index]:
+					normal = Surface.normal_at(group, point, dimensions) * 0.5 + Vector3.ONE * 0.5
+				var reflect := Surface.reflectance_at(group, point, dimensions)
+				images[2].set_pixelv(pixel, Color(art.x, art.y, art.z, art.w))
+				images[3].set_pixelv(pixel, Color(normal.x, normal.y, normal.z))
+				var tint: Color = group.specular_tint
+				images[4].set_pixelv(pixel, Color(tint.r * reflect, tint.g * reflect, tint.b * reflect, group.specular_gloss))
+	return images
+
+func _lighting_state(sources: Array, local: Vector2i, group_count := 0) -> Array[Vector4]:
+	var groups: Array[Vector4] = []
+	groups.resize(group_count)
+	groups.fill(Vector4.ZERO)
+	var lit_paint := Vector4.ZERO
+	var protected_paint := Vector4.ZERO
+	var lit_line := Vector4.ZERO
+	var protected_ink := Vector4.ZERO
+	for source in sources:
+		var color: Color = source.image.get_pixelv(local)
+		color.a *= source.opacity
+		if color.a <= 0.0:
+			continue
+		if source.kind == "shadow":
+			var paint := lit_paint + protected_paint
+			if paint.w > 0.0:
+				var original := Color(paint.x / paint.w, paint.y / paint.w, paint.z / paint.w, paint.w)
+				var shaded := _shade_color(original, color, 1.0)
+				if original.v > 0.0:
+					var ratio := shaded.v / original.v
+					var multiplier := Vector4(ratio, ratio, ratio, 1.0)
+					lit_paint *= multiplier
+					protected_paint *= multiplier
+					for index in range(group_count):
+						groups[index] *= multiplier
+				else:
+					var gray := Vector4(shaded.v, shaded.v, shaded.v, 1.0)
+					lit_paint = gray * lit_paint.w
+					protected_paint = gray * protected_paint.w
+					for index in range(group_count):
+						groups[index] = gray * groups[index].w
+			continue
+		var remaining := 1.0 - color.a
+		lit_paint *= remaining
+		protected_paint *= remaining
+		lit_line *= remaining
+		protected_ink *= remaining
+		for index in range(group_count):
+			groups[index] *= remaining
+		if source.tint != null:
+			color = Color(source.tint.r, source.tint.g, source.tint.b, color.a)
+		var contribution := Vector4(color.r, color.g, color.b, 1.0) * color.a
+		if source.kind == "paint":
+			if source.receives_light:
+				lit_paint += contribution
+				if source.has("surface_index"):
+					groups[source.surface_index] += contribution
+			else:
+				protected_paint += contribution
+		elif source.get("receives_light", false):
+			lit_line += contribution
+		else:
+			protected_ink += contribution
+	var flat := lit_paint + lit_line
+	for group in groups:
+		flat -= group
+	var result: Array[Vector4] = [flat, protected_paint + protected_ink]
+	result.append_array(groups)
+	return result
 
 func sketch_opacity_for_layer(layer: Resource, frame_id := -1) -> float:
 	var frame := active_frame() if frame_id < 0 else find_frame(frame_id)
@@ -264,10 +408,19 @@ func _shade_color(base: Color, tone: Color, opacity: float) -> Color:
 func sketch_is_visible(layer: Resource, force := false) -> bool:
 	return force or show_all_sketches or layer.sketch_visible
 
-func composite_keys(frame_id := -1, include_sketches := false, force_sketches := false) -> Array:
+func frame_has_references(frame: Resource) -> bool:
+	for layer in frame.layers:
+		if layer.visible and layer.opacity > 0.0 and not layer.reference_scene.is_empty():
+			return true
+	return false
+
+func composite_keys(frame_id := -1, include_sketches := false, force_sketches := false, include_references := true) -> Array:
 	var keys: Dictionary = {}
 	for layer in _frame_layers(frame_id):
 		if layer.visible and layer.opacity > 0:
+			if include_references:
+				for key in layer.reference_tiles:
+					keys[key] = true
 			for plane in [layer.paint_tiles, layer.tiles, layer.shadow_tiles]:
 				for key in plane:
 					keys[key] = true
@@ -322,8 +475,9 @@ func sketch_color_for_layer(layer: Resource, frame_id := -1) -> Color:
 	var frame := active_frame() if frame_id < 0 else find_frame(frame_id)
 	return current_sketch_color if frame != null and layer.id == frame.active_layer_id else other_sketch_color
 
-func composite_tile(key: Vector2i, frame_id := -1, include_sketches := false, force_sketches := false) -> Image:
-	var sources := _tile_sources(key, frame_id, include_sketches, force_sketches)
+func composite_tile(key: Vector2i, frame_id := -1, include_sketches := false, force_sketches := false,
+		include_references := true) -> Image:
+	var sources := _tile_sources(key, frame_id, include_sketches, force_sketches, false, include_references)
 	if sources.is_empty():
 		return null
 	# Retain the native image blending path when no shadow needs separation.
@@ -373,7 +527,10 @@ func composite_image(frame_id := -1) -> Image:
 func _layer_snapshot() -> Dictionary:
 	var entries: Array = []
 	for layer in layers:
-		entries.append({"layer": layer, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible, "sketch_opacity": layer.sketch_opacity})
+		entries.append({"layer": layer, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible, "sketch_opacity": layer.sketch_opacity,
+			"paint_receives_light": layer.paint_receives_light, "line_receives_light": layer.line_receives_light,
+			"relief_strength": layer.relief_strength, "specular_strength": layer.specular_strength,
+			"specular_tint": layer.specular_tint, "specular_gloss": layer.specular_gloss})
 	return {"entries": entries, "active": active_layer_id, "frame": active_frame()}
 
 func _restore_layers(snapshot: Dictionary) -> void:
@@ -386,6 +543,12 @@ func _restore_layers(snapshot: Dictionary) -> void:
 		layer.opacity = entry.opacity
 		layer.sketch_visible = entry.sketch_visible
 		layer.sketch_opacity = entry.sketch_opacity
+		layer.paint_receives_light = entry.paint_receives_light
+		layer.line_receives_light = entry.line_receives_light
+		layer.relief_strength = entry.relief_strength
+		layer.specular_strength = entry.specular_strength
+		layer.specular_tint = entry.specular_tint
+		layer.specular_gloss = entry.specular_gloss
 		frame.layers.append(layer)
 	frame.active_layer_id = snapshot.active
 	layers_changed.emit()
@@ -396,8 +559,105 @@ func _record_layers(before: Dictionary, cost := 512) -> void:
 	layers_changed.emit()
 	animation_changed.emit()
 
-func add_layer(title := "", imported: Dictionary = {}) -> Resource:
+func set_light_reception(paint: bool, enabled: bool) -> void:
+	var layer := active_layer()
+	if not layer.reference_scene.is_empty():
+		return
+	var field := "paint_receives_light" if paint else "line_receives_light"
+	if layer.get(field) != enabled:
+		var before := _layer_snapshot()
+		layer.set(field, enabled)
+		_record_layers(before)
+		lighting_changed.emit()
+
+func set_surface_properties(properties: Dictionary) -> void:
+	var layer := active_layer()
+	if not layer.reference_scene.is_empty():
+		return
+	var before := _layer_snapshot()
+	var changed := false
+	for field in ["relief_strength", "specular_strength", "specular_tint", "specular_gloss"]:
+		if not properties.has(field):
+			continue
+		var value: Variant = properties[field]
+		if field == "specular_tint":
+			if not value is Color:
+				continue
+			value = Color(value.to_html(false))
+		else:
+			if not (value is int or value is float) or not is_finite(value):
+				continue
+			value = clampf(value, 0.0, 32.0 if field == "relief_strength" else 1.0)
+		if layer.get(field) != value:
+			layer.set(field, value)
+			changed = true
+	if changed:
+		_record_layers(before)
+
+func replace_surface(layer: Resource, plane: String, tiles: Dictionary) -> void:
+	if not Layer.SURFACE_PLANES.has(plane) or not layers.has(layer) or not layer.reference_scene.is_empty():
+		return
+	var previous: Dictionary = layer.plane_tiles(plane)
+	var before := previous.duplicate()
+	var after := tiles.duplicate()
+	for key in previous:
+		if not after.has(key):
+			after[key] = null
+	for key in tiles:
+		if not before.has(key):
+			before[key] = null
+	if before.is_empty():
+		return
+	apply_patch(after, layer.id, active_frame_id, false, plane)
+	record_stroke(before, after, layer.id, active_frame_id, false, plane)
+
+func record_lighting_change(frame: Resource, before: Resource) -> void:
+	var after: Resource = frame.lighting.copy() if frame.lighting != null else null
+	if before == null and after == null:
+		return
+	if before != null and after != null and before.to_archive() == after.to_archive():
+		return
+	_record({"kind": "lighting", "frame": frame, "before": before, "after": after, "bytes": 4096})
+	lighting_changed.emit()
+
+func blocker_snapshot(frame: Resource) -> Array[Resource]:
+	var copies: Array[Resource] = []
+	for blocker in frame.shadow_blockers:
+		copies.append(blocker.copy())
+	return copies
+
+func record_blocker_change(frame: Resource, before: Array[Resource]) -> void:
+	var after := blocker_snapshot(frame)
+	_record({"kind": "blockers", "frame": frame, "before": before, "after": after, "bytes": 4096})
+	lighting_changed.emit()
+
+func add_reference_layer() -> Resource:
+	var layer := add_layer("Referência 3D", {}, ReferenceScene.starter())
+	return layer
+
+func duplicate_reference_layer() -> Resource:
+	var layer := active_layer()
+	if layer.reference_scene.is_empty():
+		return null
+	return add_layer((layer.name + " (cópia)").left(128), {}, layer.reference_scene, layer.visible, layer.opacity)
+
+func change_reference(scene: Dictionary) -> bool:
+	var layer := active_layer()
+	if layer.reference_scene.is_empty() or not ReferenceScene.valid(scene):
+		return false
+	if layer.reference_scene != scene:
+		var before: Dictionary = layer.reference_scene.duplicate(true)
+		layer.replace_reference(scene)
+		_record({"kind": "reference", "layer": layer, "before": before, "after": scene.duplicate(true),
+			"bytes": JSON.stringify(before).length() + JSON.stringify(scene).length()})
+		reference_changed.emit()
+	return true
+
+func add_layer(title := "", imported: Dictionary = {}, reference: Dictionary = {},
+		layer_visible := true, layer_opacity := 1.0) -> Resource:
 	if layers.size() >= MAX_LAYERS:
+		return null
+	if not reference.is_empty() and (not imported.is_empty() or not ReferenceScene.valid(reference)):
 		return null
 	var before := _layer_snapshot()
 	if next_layer_id > 2147483647:
@@ -405,6 +665,9 @@ func add_layer(title := "", imported: Dictionary = {}) -> Resource:
 	while _layer_id_exists(next_layer_id):
 		next_layer_id += 1
 	var layer := Layer.new(next_layer_id, title if not title.strip_edges().is_empty() else "Camada %d" % next_layer_id)
+	layer.replace_reference(reference)
+	layer.visible = layer_visible
+	layer.opacity = layer_opacity
 	next_layer_id += 1
 	layer.tiles = imported
 	layers.append(layer)
@@ -486,6 +749,9 @@ func delete_layer() -> bool:
 	var before := _layer_snapshot()
 	var index := layers.find(active_layer())
 	var cost := _tile_bytes(active_layer().tiles) + _tile_bytes(active_layer().sketch_tiles) + _tile_bytes(active_layer().paint_tiles) + _tile_bytes(active_layer().shadow_tiles) + 512
+	for plane in Layer.SURFACE_PLANES:
+		cost += _tile_bytes(active_layer().plane_tiles(plane))
+	active_layer().invalidate_reference()
 	layers.remove_at(index)
 	active_layer_id = layers[mini(index, layers.size() - 1)].id
 	_record_layers(before, cost)
@@ -500,7 +766,7 @@ func _tile_bytes(patch: Dictionary) -> int:
 
 func apply_patch(patch: Dictionary, identifier: int, frame_id := -1, sketch := false, plane := "line") -> void:
 	var layer := find_layer(identifier, frame_id)
-	if layer == null:
+	if layer == null or not layer.reference_scene.is_empty():
 		return
 	var target: Dictionary = layer.plane_tiles("sketch" if sketch else plane)
 	for key in patch:
@@ -508,6 +774,9 @@ func apply_patch(patch: Dictionary, identifier: int, frame_id := -1, sketch := f
 			target.erase(key)
 		else:
 			target[key] = patch[key].duplicate()
+	if not sketch and plane in Layer.SURFACE_PLANES:
+		surface_changed.emit(patch.keys(), active_frame_id if frame_id < 0 else frame_id)
+		return
 	if not sketch:
 		var frame := active_frame() if frame_id < 0 else find_frame(frame_id)
 		frame.art_revision += 1
@@ -526,6 +795,8 @@ func record_stroke(before: Dictionary, after: Dictionary, identifier := -1, fram
 	var target_layer := active_layer_id if identifier < 0 else identifier
 	_record({"kind": "stroke", "sketch": sketch, "plane": plane, "frame": target_frame, "layer": target_layer,
 		"before": before, "after": after, "bytes": _tile_bytes(before) + _tile_bytes(after)})
+	if not sketch and plane in Layer.SURFACE_PLANES:
+		return
 	if not sketch:
 		var frame := find_frame(target_frame)
 		if frame != null:
@@ -555,6 +826,19 @@ func _apply_entry(entry: Dictionary, phase: String) -> void:
 		_restore_layers(entry[phase])
 	elif entry.kind == "frames":
 		_restore_frames(entry[phase])
+	elif entry.kind == "lighting":
+		var saved: Resource = entry[phase]
+		entry.frame.lighting = saved.copy() if saved != null else null
+		lighting_changed.emit()
+	elif entry.kind == "reference":
+		entry.layer.replace_reference(entry[phase])
+		reference_changed.emit()
+	elif entry.kind == "blockers":
+		var frame: Resource = entry.frame
+		frame.shadow_blockers.clear()
+		for blocker in entry[phase]:
+			frame.shadow_blockers.append(blocker.copy())
+		lighting_changed.emit()
 	else:
 		apply_patch(entry[phase], entry.layer, entry.frame, entry.sketch, entry.get("plane", "line"))
 
@@ -621,7 +905,13 @@ func add_frame(duplicate_pixels := false) -> Resource:
 	next_frame_id += 1
 	var source := active_frame()
 	frame.duration_ticks = source.duration_ticks
+	if duplicate_pixels:
+		if source.lighting != null:
+			frame.lighting = source.lighting.copy()
+		for blocker in source.shadow_blockers:
+			frame.shadow_blockers.append(blocker.copy())
 	var cost := 512
+	var copied_layer_ids: Dictionary = {}
 	for original in source.layers:
 		if next_layer_id > 2147483647:
 			next_layer_id = 1
@@ -633,16 +923,29 @@ func add_frame(duplicate_pixels := false) -> Resource:
 		layer.opacity = original.opacity
 		layer.sketch_visible = original.sketch_visible
 		layer.sketch_opacity = original.sketch_opacity
+		layer.paint_receives_light = original.paint_receives_light
+		layer.line_receives_light = original.line_receives_light
+		layer.relief_strength = original.relief_strength
+		layer.specular_tint = original.specular_tint
+		layer.specular_strength = original.specular_strength
+		layer.specular_gloss = original.specular_gloss
 		if duplicate_pixels:
+			layer.replace_reference(original.reference_scene)
 			for key in original.tiles:
 				layer.tiles[key] = original.tiles[key].duplicate()
-			for plane in ["sketch", "paint", "shadow"]:
+			for plane in ["sketch", "paint", "shadow"] + Layer.SURFACE_PLANES:
 				for key in original.plane_tiles(plane):
 					layer.plane_tiles(plane)[key] = original.plane_tiles(plane)[key].duplicate()
+			for plane in Layer.SURFACE_PLANES:
+				cost += _tile_bytes(layer.plane_tiles(plane))
 			cost += _tile_bytes(layer.tiles) + _tile_bytes(layer.sketch_tiles) + _tile_bytes(layer.paint_tiles) + _tile_bytes(layer.shadow_tiles)
 		frame.layers.append(layer)
+		copied_layer_ids[original.id] = layer.id
 		if original.id == source.active_layer_id:
 			frame.active_layer_id = layer.id
+	for blocker in frame.shadow_blockers:
+		if blocker.source_layer_id >= 0 and copied_layer_ids.has(blocker.source_layer_id):
+			blocker.source_layer_id = copied_layer_ids[blocker.source_layer_id]
 	var index := frames.find(source)
 	frames.insert(index + 1, frame)
 	active_frame_id = frame.id
@@ -656,7 +959,10 @@ func delete_frame() -> bool:
 	var index := frames.find(active_frame())
 	var cost := 512
 	for layer in layers:
+		layer.invalidate_reference()
 		cost += _tile_bytes(layer.tiles) + _tile_bytes(layer.sketch_tiles) + _tile_bytes(layer.paint_tiles) + _tile_bytes(layer.shadow_tiles)
+		for plane in Layer.SURFACE_PLANES:
+			cost += _tile_bytes(layer.plane_tiles(plane))
 	frames.remove_at(index)
 	active_frame_id = frames[mini(index, frames.size() - 1)].id
 	_record_frames(before, cost)

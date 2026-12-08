@@ -174,7 +174,7 @@ func run() -> void:
 	reader.open(path)
 	var manifest: Dictionary = JSON.parse_string(reader.read_file("manifest.json").get_string_from_utf8())
 	reader.close()
-	check(manifest.version == Store.VERSION and manifest.grid.mode == "polar", "Manifesto grava versão atual com objeto grid")
+	check(manifest.version == Store.BASE_VERSION and manifest.grid.mode == "polar", "Manifesto grava versão 2D compatível com objeto grid")
 	var legacy_path := ProjectSettings.globalize_path(temp_dir.path_join("legacy.tdraw"))
 	archive(legacy_path, valid_manifest())
 	var legacy := Store.read_project(legacy_path)

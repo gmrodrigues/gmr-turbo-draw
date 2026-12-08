@@ -10,12 +10,18 @@ func _init(workflow: Node) -> void:
 	host = workflow
 
 func choose(action: String) -> void:
+	if action == "export_lit":
+		host.export_lit_to("user://Desenho-iluminado.png")
+		return
+	if action == "export_surface":
+		host.export_surface_to("user://Canais-de-iluminacao.zip")
+		return
 	if action in ["save", "export"]:
 		var path := "user://" + ("Desenho.tdraw" if action == "save" else "Desenho.png")
 		if action == "save":
 			host.save_interactive(path)
 		else:
-			host.export_to(path)
+			host.export_base_selected(path)
 		return
 	if busy:
 		return
@@ -55,17 +61,23 @@ func _file_selected(args: Array) -> void:
 		return
 	file.store_buffer(bytes)
 	file.close()
-	if intent == "open":
-		host.open_interactive(path)
-	else:
-		host.import_from(path)
+	match intent:
+		"open": host.open_interactive(path)
+		"import_normal": host.import_normal_from(path)
+		_: host.import_from(path)
 
 func download(path: String, mime := "application/octet-stream") -> void:
 	JavaScriptBridge.download_buffer(FileAccess.get_file_as_bytes(path), path.get_file().trim_prefix("upload-"), mime)
 
-func sequence() -> void:
+func sequence(lit := false) -> void:
 	var directory := "user://sequence-%d" % Time.get_ticks_usec()
-	var result: Dictionary = Sequence.export_sequence(host.editor.canvas.document, directory)
+	var result: Dictionary
+	if lit or host.needs_reference_export():
+		result = await host.build_illuminated_sequence(directory, false, lit)
+	else:
+		result = Sequence.export_sequence(host.editor.canvas.document, directory)
+	if result.is_empty():
+		return
 	if result.has("error"):
 		host.show_error(result.error)
 		return

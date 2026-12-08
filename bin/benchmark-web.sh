@@ -3,6 +3,7 @@ set -euo pipefail
 project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 output="${1:?Informe a pasta de saída}"
 revision="${2:-}"
+entry="${TURBO_DRAW_BENCHMARK_ENTRY:-benchmark_runner}"
 export_data="${TURBO_DRAW_EXPORT_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}}"
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"
@@ -21,15 +22,19 @@ else
   cp -a "$project_root"/{assets,scenes,scripts,project.godot,export_presets.cfg} "$work/project/"
 fi
 cp "$project_root/scripts/validation/"{benchmark_runner,performance_trace}.gd "$work/project/scripts/validation/"
-cat > "$work/project/benchmark.tscn" <<'SCENE'
+if [[ ! "$entry" =~ ^[a-z0-9_]+$ || ! -f "$work/project/scripts/validation/$entry.gd" ]]; then
+  printf 'Entrada de benchmark inválida: %s\n' "$entry" >&2
+  exit 1
+fi
+cat > "$work/project/benchmark.tscn" <<SCENE
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/validation/benchmark_runner.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/validation/$entry.gd" id="1"]
 
 [node name="Benchmark" type="Node"]
 script = ExtResource("1")
 SCENE
-python3 - "$work/project" "${TURBO_DRAW_WEB_TEMPLATE:-}" <<'PY'
+python3 - "$work/project" "${TURBO_DRAW_WEB_TEMPLATE:-}" "$entry" <<'PY'
 import json
 from pathlib import Path
 import re
@@ -40,6 +45,13 @@ settings = project / "project.godot"
 settings.write_text(re.sub(r"^run/main_scene=.*$", 'run/main_scene="res://benchmark.tscn"', settings.read_text(), flags=re.M))
 presets = project / "export_presets.cfg"
 text = presets.read_text().replace("scripts/validation/benchmark_runner.gd,", "")
+if sys.argv[3] == "reference_benchmark":
+    text = text.replace("scripts/validation/reference_benchmark.gd,", "")
+if sys.argv[3] == "lighting_editor_benchmark":
+    text = text.replace("scripts/validation/lighting_editor_benchmark.gd,", "")
+if sys.argv[3] == "lighting_benchmark":
+    for filename in ("lighting_benchmark.gd", "lighting_prototype.gdshader"):
+        text = text.replace(f"scripts/validation/{filename},", "")
 if sys.argv[2]:
     template = json.dumps(str(Path(sys.argv[2]).resolve()))
     text = text.replace("[preset.1.options]\n", f"[preset.1.options]\ncustom_template/release={template}\n")

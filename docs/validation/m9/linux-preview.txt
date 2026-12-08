@@ -1,0 +1,39 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 620.70.06 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4060 Ti
+
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Editor sem luz não aloca viewport iluminado
+PASS Criar luz ambiente ativa a prévia isolada
+PASS Luz reduz RGB da pintura sem mudar alfa
+PASS Traço mantém cor e alfa na prévia
+PASS Prévia acompanha deslocamento da página
+PASS Manipulador usa coordenadas do documento após pan
+PASS Arrasto gera uma operação de histórico
+PASS Desfazer restaura posição da luz
+PASS Refazer restaura arrasto da luz
+PASS Editor cria fonte direcional junto às fontes ambiente e pontual
+PASS Janela respeita dimensão solicitada: 1200x760
+PASS Luzes acumulam RGB sem alterar alfa ao redimensionar e aplicar zoom
+PASS Camada protegida semitransparente se sobrepõe sob luz pontual e direcional
+PASS Ocultar camada protegida restaura pintura inferior
+PASS Desenha e aplica bloqueador no espaço da página
+PASS Bloqueador corta luz direcional e preserva alfa
+PASS Opacidade, cor e suavização atualizam a sombra isolada
+PASS Bloqueador da camada oculta deixa de projetar sombra
+PASS PNG bake aguarda as texturas de superfície e preserva alfa
+PASS Material brilhante reage à mesma fonte acima do fosco
+PASS Bake protege traço fora da iluminação
+PASS Conta-gotas amostra aparência iluminada
+PASS Normal importada conserva diferença entre fosco e brilhante sob a mesma fonte
+PASS Exporta cor base, mapas e manifesto
+PASS Reabre ZIP dos canais
+PASS Canais exportados preservam quadro e identificação por camada
+PASS Desligar libera a prévia e restaura composição padrão
+PASS Prévia não modifica pintura
+PASS Preset de volume cria ambiente e luz direcional editáveis
+PASS Prévia usa a iluminação do quadro exibido
+PASS Alternar quadros não vaza iluminação para cópia desligada
+PASS Redefinir só remove luzes do quadro atual
+PASS Undo recupera estado de luz desligada
+PASS Exportação em faixas preserva alfa na última coluna de um pixel
+RESULT LIGHTING PREVIEW: 35 checks, 0 failures

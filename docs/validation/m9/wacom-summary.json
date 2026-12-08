@@ -1,0 +1,23 @@
+{
+  "buttons": {
+    "1": true
+  },
+  "contact_motion_count": 12503,
+  "device_model_user_reported": "Wacom CTL-4100 Intuos S",
+  "display": "X11",
+  "distribution": "Arch Linux",
+  "godot": "4.7.2-stable (official)",
+  "inverted_seen": false,
+  "motion_count": 26815,
+  "positive_pressure_min": 0.00985732860863209,
+  "pressure_max": 1.0,
+  "source": "application input; physical session requested by --pen-test",
+  "started_utc": "2026-12-08T17:55:32",
+  "strokes_finished": 112,
+  "system": "Linux",
+  "tilt_seen": false,
+  "updated_utc": "2026-12-08T18:06:38",
+  "distinct_pressure_values": 89,
+  "retained_sample_count": 4096,
+  "source_report_sha256": "504bf06da18c17b508fd71440276b6162fd2ef48f921f2c85ac493ad55c9d0db"
+}

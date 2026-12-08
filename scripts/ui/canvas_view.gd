@@ -81,6 +81,35 @@ var sketch_prefix_cache: Dictionary = {}
 var dirty_sketches: Dictionary = {}
 var canvas_art_context: Array = []
 var sketch_context: Dictionary = {}
+const Blocker = preload("res://scripts/model/shadow_blocker.gd")
+const Surface = preload("res://scripts/drawing/surface_maps.gd")
+const ReferenceRender = preload("res://scripts/drawing/reference_render.gd")
+const LightingView = preload("res://scripts/ui/lighting_view.gd")
+const Lighting = preload("res://scripts/model/drawing_lighting.gd")
+var lighting_view: SubViewport
+var _reference_pending := false
+var _reference_running := false
+var _picker_lighting_revision := -1
+var _picker_lighting_pixels: Image
+var surface_channel := ""
+var surface_level := 1.0
+var surface_preview := false
+var _surface_textures: Dictionary = {}
+var editable_light_id := -1
+var blocker_edit_index := -1
+var blocker_drawing := false
+var blocker_points := PackedVector2Array()
+var blocker_alpha_preview: Array[PackedVector2Array] = []
+var blocker_alpha_layer := -1
+var _blocker_drag_frame: Resource
+var _blocker_drag_index := -1
+var _blocker_drag_vertex := -1
+var _blocker_drag_origin := Vector2.ZERO
+var _blocker_before: Array[Resource] = []
+var _blocker_drag_changed := false
+var _drag_light_frame: Resource
+var _drag_light_before: Resource
+var _drag_light: Dictionary = {}
 const MIN_ZOOM := 0.05
 const MAX_ZOOM := 16.0
 var document: Resource
@@ -96,6 +125,10 @@ func _ready() -> void:
 	resized.connect(_on_resized)
 
 func set_document(value: Resource) -> void:
+	_finish_blocker_drag()
+	cancel_blocker_outline()
+	blocker_edit_index = -1
+	_finish_light_drag()
 	finish_stroke()
 	_set_alt(false)
 	_set_escape(false)
@@ -103,9 +136,19 @@ func set_document(value: Resource) -> void:
 		document.pixels_changed.disconnect(_pixels_changed)
 		document.sketch_patch_changed.disconnect(_sketch_patch_changed)
 		document.layers_changed.disconnect(_sync_layer_context)
+		document.lighting_changed.disconnect(_lights_changed)
+		document.reference_changed.disconnect(_reference_changed)
+		document.reference_rendered.disconnect(_reference_rendered)
+		document.surface_changed.disconnect(_surface_changed)
 		document.frames_changed.disconnect(_sync_layer_context)
 		document.animation_changed.disconnect(_animation_changed)
 	document = value
+	if lighting_view != null:
+		remove_child(lighting_view)
+		lighting_view.queue_free()
+		lighting_view = null
+		_picker_lighting_pixels = null
+		_picker_lighting_revision = -1
 	_clear_preview_cache()
 	_bind_selection()
 	textures.clear()
@@ -120,6 +163,10 @@ func set_document(value: Resource) -> void:
 		document.pixels_changed.connect(_pixels_changed)
 		document.sketch_patch_changed.connect(_sketch_patch_changed)
 		document.layers_changed.connect(_sync_layer_context)
+		document.lighting_changed.connect(_lights_changed)
+		document.reference_changed.connect(_reference_changed)
+		document.reference_rendered.connect(_reference_rendered)
+		document.surface_changed.connect(_surface_changed)
 		document.frames_changed.connect(_sync_layer_context)
 		document.animation_changed.connect(_animation_changed)
 		_layers_changed()
@@ -178,7 +225,8 @@ func _art_context() -> Array:
 	var frame: Resource = document.active_frame() if preview_frame_id < 0 else document.find_frame(preview_frame_id)
 	var context: Array = [frame]
 	for layer in document._frame_layers(preview_frame_id):
-		context.append([layer, layer.visible, layer.opacity])
+		context.append([layer, layer.visible, layer.opacity, layer.paint_receives_light, layer.line_receives_light,
+			layer.relief_strength, layer.specular_strength, layer.specular_tint, layer.specular_gloss])
 	return context
 
 func _sketch_context() -> Dictionary:
@@ -190,6 +238,8 @@ func _sketch_context() -> Dictionary:
 	return context
 
 func _sync_layer_context() -> void:
+	_surface_textures.clear()
+	_request_reference_render()
 	if document == null:
 		return
 	_clear_preview_cache()
@@ -200,6 +250,8 @@ func _sync_layer_context() -> void:
 	for layer in document._frame_layers(preview_frame_id):
 		if next.get(layer) == sketch_context.get(layer):
 			continue
+		if lighting_view != null:
+			lighting_view.invalidate(layer.sketch_tiles.keys())
 		for key in layer.sketch_tiles:
 			sketch_prefix_cache.erase(key)
 			dirty_sketches.erase(Vector3i(layer.id, key.x, key.y))
@@ -209,11 +261,14 @@ func _sync_layer_context() -> void:
 	queue_redraw()
 
 func _layers_changed(mark_dirty := true) -> void:
+	_request_reference_render()
 	_bind_selection()
 	if document == null:
 		return
 	canvas_art_context = _art_context()
 	sketch_context = _sketch_context()
+	if lighting_view != null:
+		lighting_view.reset()
 	textures.clear()
 	composite_images.clear()
 	picker_tiles.clear()
@@ -224,6 +279,59 @@ func _layers_changed(mark_dirty := true) -> void:
 		_pixels_changed(document.composite_keys(preview_frame_id, true, ctrl_held), true)
 	else:
 		queue_redraw()
+
+func set_surface_channel(channel: String, preview: bool) -> void:
+	finish_stroke()
+	surface_channel = channel
+	surface_preview = preview
+	_surface_textures.clear()
+	queue_redraw()
+
+func _surface_changed(keys: Array, frame_id: int) -> void:
+	var visible_frame: int = document.active_frame_id if preview_frame_id < 0 else preview_frame_id
+	if frame_id != visible_frame:
+		return
+	var affected: Dictionary = {}
+	for key in keys:
+		for direction in Surface.NEIGHBORS:
+			affected[key + direction] = true
+	for key in affected:
+		_surface_textures.erase(key)
+	if lighting_view != null:
+		lighting_view.invalidate(affected.keys())
+	queue_redraw()
+
+func _reference_changed() -> void:
+	_clear_preview_cache()
+	_layers_changed()
+
+func _reference_rendered(keys: Array, frame_id: int) -> void:
+	var shown: int = document.active_frame_id if preview_frame_id < 0 else preview_frame_id
+	if shown == frame_id:
+		_pixels_changed(keys)
+
+func _request_reference_render() -> void:
+	if document == null or DisplayServer.get_name() == "headless":
+		return
+	var frame: Resource = document.active_frame() if preview_frame_id < 0 else document.find_frame(preview_frame_id)
+	if frame == null or not document.frame_has_references(frame):
+		return
+	_reference_pending = true
+	if not _reference_running:
+		_reference_running = true
+		_prepare_references.call_deferred()
+
+func _prepare_references() -> void:
+	while _reference_pending and document != null:
+		_reference_pending = false
+		var target := document
+		var frame: Resource = target.active_frame() if preview_frame_id < 0 else target.find_frame(preview_frame_id)
+		if frame != null:
+			await ReferenceRender.prepare_frame(target, frame, get_tree())
+	_reference_running = false
+
+func _lights_changed() -> void:
+	queue_redraw()
 
 func _animation_changed() -> void:
 	_clear_preview_cache()
@@ -264,6 +372,8 @@ func _sketch_patch_changed(keys: Array, layer: Resource, frame_id: int) -> void:
 	var shown: int = document.active_frame_id if preview_frame_id < 0 else preview_frame_id
 	if frame_id != shown or not document.sketch_is_visible(layer, ctrl_held):
 		return
+	if lighting_view != null:
+		lighting_view.invalidate(keys)
 	for key in keys:
 		var prefix: Dictionary = sketch_prefix_cache.get(key, {})
 		if not prefix.is_empty() and prefix.layer == layer and layer.sketch_tiles.has(key):
@@ -275,6 +385,13 @@ func _sketch_patch_changed(keys: Array, layer: Resource, frame_id: int) -> void:
 	queue_redraw()
 
 func _pixels_changed(keys: Array, invalidate_all := false) -> void:
+	if lighting_view != null:
+		if not invalidate_all and stroke != null and stroke.modified_bounds.has_area():
+			for key in keys:
+				var damage: Rect2i = stroke.modified_bounds if stroke.before.get(key) != null else Rect2i()
+				lighting_view.invalidate([key], damage)
+		else:
+			lighting_view.invalidate(keys)
 	if not invalidate_all and not keys.is_empty():
 		_clear_preview_cache()
 	if not invalidate_all and stroke != null and stroke.plane == "sketch":
@@ -365,6 +482,22 @@ func _set_alt(value: bool) -> void:
 	if value:
 		_update_picker((get_local_mouse_position() - offset) / zoom, false)
 
+func _lit_picker_pixels() -> Image:
+	if lighting_view == null or DisplayServer.get_name() == "headless" or (surface_preview and not surface_channel.is_empty()):
+		_picker_lighting_pixels = null
+		_picker_lighting_revision = -1
+		return null
+	if _picker_lighting_revision != lighting_view.revision:
+		_picker_lighting_pixels = lighting_view.get_texture().get_image()
+		_picker_lighting_revision = lighting_view.revision
+	return _picker_lighting_pixels
+
+func _sample_lit(image: Image, point: Vector2i) -> Color:
+	var spot := Vector2i(to_screen(Vector2(point) + Vector2(0.5, 0.5)).floor())
+	if Rect2i(Vector2i.ZERO, image.get_size()).has_point(spot):
+		return image.get_pixelv(spot)
+	return Color.TRANSPARENT
+
 func _update_picker(point: Vector2, choose: bool) -> void:
 	var picker_started := PerfTrace.begin()
 	picker_point = Vector2i(point.floor())
@@ -373,13 +506,16 @@ func _update_picker(point: Vector2, choose: bool) -> void:
 	var image := Image.create(48, 32, false, Image.FORMAT_RGBA8)
 	var tile_cache: Dictionary = {}
 	var sample_started := PerfTrace.begin()
-	var color: Color = document.get_pixel(picker_point)
+	var illuminated := _lit_picker_pixels()
+	var color: Color = _sample_lit(illuminated, picker_point) if illuminated != null else document.get_pixel(picker_point)
 	PerfTrace.end("picker_sample", sample_started)
 	for y in range(32):
 		for x in range(48):
 			var absolute := picker_point + Vector2i(x - 24, y - 16)
 			var sample := Color.TRANSPARENT
-			if document.contains_pixel(absolute):
+			if document.contains_pixel(absolute) and illuminated != null:
+				sample = _sample_lit(illuminated, absolute)
+			elif document.contains_pixel(absolute):
 				var key := Vector2i(absolute.x / 64, absolute.y / 64)
 				if not tile_cache.has(key):
 					if not picker_tiles.has(key):
@@ -420,11 +556,18 @@ func _erasing() -> bool:
 	return eraser or escape_held or pen_inverted or side_button
 
 func _start_stroke(point: Vector2) -> void:
-	if document == null or not editing_enabled or alt_held or area_busy:
+	if document == null or not editing_enabled or alt_held or area_busy or not document.active_layer().reference_scene.is_empty():
 		return
 	if (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
-		stroke = Stroke.new(document, point, brush_color, brush_size, brush_opacity,
-			_erasing(), pressure_mode, ctrl_held, "shadow" if tab_held else ("paint" if shift_held else "line"))
+		if not surface_channel.is_empty():
+			if surface_channel == "normal" or not document.active_layer().visible:
+				return
+			var value := Color(surface_level, surface_level, surface_level)
+			stroke = Stroke.new(document, point, value, brush_size, brush_opacity,
+				_erasing(), pressure_mode, false, surface_channel)
+		else:
+			stroke = Stroke.new(document, point, brush_color, brush_size, brush_opacity,
+				_erasing(), pressure_mode, ctrl_held, "shadow" if tab_held else ("paint" if shift_held else "line"))
 		stroke.close_paint_loop = not _erasing()
 		stroke_has_samples = false
 
@@ -481,6 +624,10 @@ func _gui_input(event: InputEvent) -> void:
 					_run_area(point, true)
 				else:
 					_begin_selection(point)
+			elif not document.active_layer().reference_scene.is_empty():
+				pass
+			elif not surface_channel.is_empty():
+				_start_stroke(point)
 			elif area_held:
 				_run_area(point, false)
 			elif shape_kind >= 0 and (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
@@ -539,6 +686,8 @@ func _commit_shape() -> void:
 	queue_redraw()
 
 func finish_stroke() -> void:
+	_finish_blocker_drag()
+	_finish_light_drag()
 	area_generation += 1
 	if area_busy:
 		area_busy = false
@@ -555,6 +704,9 @@ func finish_stroke() -> void:
 	stroke_finished.emit()
 
 func _input(event: InputEvent) -> void:
+	if _blocker_input(event) or _light_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if area_busy and event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
 		finish_stroke()
 		get_viewport().set_input_as_handled()
@@ -666,6 +818,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_EXIT:
 		_notification_mouse_exit()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_finish_light_drag()
 		finish_stroke()
 		area_held = false
 		selection_held = false
@@ -698,21 +851,314 @@ func _draw() -> void:
 			draw_rect(square, color)
 	if onion_enabled and editing_enabled:
 		_draw_onion(visible)
-	_update_composites(visible)
-	for key in textures:
-		var tile_rect := Rect2(offset + Vector2(key * Document.TILE_SIZE) * zoom, Vector2.ONE * Document.TILE_SIZE * zoom)
-		if tile_rect.intersects(visible):
-			draw_texture_rect(textures[key], tile_rect, false)
+	if not _draw_surface_channel(visible) and not _draw_lighting(visible):
+		_update_composites(visible)
+		for key in textures:
+			var tile_rect := Rect2(offset + Vector2(key * Document.TILE_SIZE) * zoom, Vector2.ONE * Document.TILE_SIZE * zoom)
+			if tile_rect.intersects(visible):
+				draw_texture_rect(textures[key], tile_rect, false)
 	if document.grid.visible and editing_enabled:
 		_draw_grid(visible)
 	if editing_enabled:
 		_draw_selection(visible)
+		_draw_light_handle()
+		_draw_blocker_outline()
 	draw_rect(page, Color("78859d"), false, 1.0)
 	if shaping:
 		_draw_shape_preview()
 	elif hovering and editing_enabled and shape_kind >= 0 and document.grid.magnet:
 		var marker := offset + snap_point(hover_point) * zoom
 		draw_arc(marker, 5, 0, TAU, 16, Color("ff8a3d"), 2.0, true)
+
+func cancel_blocker_outline() -> void:
+	if blocker_drawing or not blocker_alpha_preview.is_empty():
+		blocker_drawing = false
+		blocker_points.clear()
+		blocker_alpha_preview.clear()
+		blocker_alpha_layer = -1
+		queue_redraw()
+
+func accept_blocker_outline() -> bool:
+	if (not blocker_drawing and blocker_alpha_preview.is_empty()) or not editing_enabled or document == null:
+		return false
+	var frame: Resource = document.active_frame()
+	var outlines: Array[PackedVector2Array] = []
+	if blocker_drawing:
+		outlines.append(blocker_points)
+	else:
+		outlines = blocker_alpha_preview
+	var additions: Array[Resource] = []
+	var total := 0
+	for item in frame.shadow_blockers:
+		total += item.vertices.size()
+	for outline in outlines:
+		total += outline.size()
+		var blocker := Blocker.new()
+		if total > Blocker.MAX_TOTAL_VERTICES or not blocker.set_outline(outline):
+			return false
+		blocker.source_layer_id = -1 if blocker_drawing else blocker_alpha_layer
+		additions.append(blocker)
+	var before: Array[Resource] = document.blocker_snapshot(frame)
+	frame.shadow_blockers.append_array(additions)
+	blocker_edit_index = frame.shadow_blockers.size() - 1
+	cancel_blocker_outline()
+	document.record_blocker_change(frame, before)
+	return true
+
+func _selected_blocker() -> Resource:
+	if document == null:
+		return null
+	var frame: Resource = document.active_frame()
+	if blocker_edit_index < 0 or blocker_edit_index >= frame.shadow_blockers.size():
+		return null
+	return frame.shadow_blockers[blocker_edit_index]
+
+func _draw_blocker_outline() -> void:
+	if not blocker_alpha_preview.is_empty():
+		for outline in blocker_alpha_preview:
+			var preview := PackedVector2Array()
+			for point in outline:
+				preview.append(to_screen(point))
+			preview.append(preview[0])
+			draw_polyline(preview, Color("a5eddd"), 2.0, true)
+		return
+	var blocker := _selected_blocker()
+	var outline := blocker_points
+	if not blocker_drawing:
+		if blocker == null:
+			return
+		outline = blocker.vertices
+	var screen := PackedVector2Array()
+	for point in outline:
+		screen.append(to_screen(point))
+	if not blocker_drawing and not screen.is_empty():
+		screen.append(screen[0])
+	if screen.size() > 1:
+		draw_polyline(screen, Color("ffa7ca"), 2.0, true)
+	for point in screen:
+		draw_circle(point, 4.0, Color("ffa7ca"))
+
+func _blocker_input(event: InputEvent) -> bool:
+	if (blocker_drawing or not blocker_alpha_preview.is_empty()) and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		cancel_blocker_outline()
+		return true
+	if not event is InputEventMouse or document == null:
+		return false
+	var point: Vector2 = event.position - global_position
+	var local := (point - offset) / zoom
+	if _blocker_drag_frame != null:
+		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			var source := _blocker_before[_blocker_drag_index]
+			var next: PackedVector2Array = source.vertices.duplicate()
+			if _blocker_drag_vertex >= 0:
+				next[_blocker_drag_vertex] += local - _blocker_drag_origin
+			else:
+				for index in range(next.size()):
+					next[index] += local - _blocker_drag_origin
+			var blocker: Resource = _blocker_drag_frame.shadow_blockers[_blocker_drag_index]
+			if next != blocker.vertices and blocker.set_outline(next):
+				_blocker_drag_changed = next != source.vertices
+				queue_redraw()
+			return true
+		if (event is InputEventMouseMotion
+			or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed)):
+			_finish_blocker_drag()
+			return true
+		return false
+	if not event is InputEventMouseButton or not event.pressed or not _tools_available():
+		return false
+	if not Rect2(Vector2.ZERO, size).has_point(point):
+		return false
+	if blocker_drawing:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			accept_blocker_outline()
+			return true
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if blocker_points.size() >= 3 and to_screen(blocker_points[0]).distance_to(point) <= 10.0:
+				accept_blocker_outline()
+			elif blocker_points.size() < Blocker.MAX_VERTICES and document.contains_pixel(Vector2i(local.floor())):
+				blocker_points.append(local)
+				queue_redraw()
+			return true
+		return false
+	var blocker := _selected_blocker()
+	if blocker == null or event.alt_pressed or event.ctrl_pressed or stroke != null:
+		return false
+	var vertex := -1
+	for index in range(blocker.vertices.size()):
+		if to_screen(blocker.vertices[index]).distance_to(point) <= 9.0:
+			vertex = index
+			break
+	var frame: Resource = document.active_frame()
+	if event.button_index == MOUSE_BUTTON_RIGHT and vertex >= 0:
+		var before: Array[Resource] = document.blocker_snapshot(frame)
+		if blocker.remove_vertex(vertex):
+			document.record_blocker_change(frame, before)
+		return true
+	if event.button_index != MOUSE_BUTTON_LEFT:
+		return false
+	if event.double_click and vertex < 0:
+		var total := 0
+		for item in frame.shadow_blockers:
+			total += item.vertices.size()
+		if total < Blocker.MAX_TOTAL_VERTICES:
+			for edge in range(blocker.vertices.size()):
+				var a: Vector2 = blocker.vertices[edge]
+				var b: Vector2 = blocker.vertices[(edge + 1) % blocker.vertices.size()]
+				var nearest := Geometry2D.get_closest_point_to_segment(local, a, b)
+				if nearest.distance_to(local) * zoom <= 9.0:
+					var before: Array[Resource] = document.blocker_snapshot(frame)
+					if blocker.insert_vertex(edge, nearest):
+						document.record_blocker_change(frame, before)
+					return true
+	if vertex < 0 and not (event.shift_pressed and Geometry2D.is_point_in_polygon(local, blocker.vertices)):
+		return false
+	_blocker_drag_frame = frame
+	_blocker_before = document.blocker_snapshot(frame)
+	_blocker_drag_index = blocker_edit_index
+	_blocker_drag_vertex = vertex
+	_blocker_drag_origin = local
+	_blocker_drag_changed = false
+	return true
+
+func _finish_blocker_drag() -> void:
+	if _blocker_drag_frame == null:
+		return
+	var frame := _blocker_drag_frame
+	_blocker_drag_frame = null
+	if _blocker_drag_changed and document != null:
+		document.record_blocker_change(frame, _blocker_before)
+	_blocker_before = []
+
+func _selected_light() -> Dictionary:
+	if document == null or editable_light_id < 0:
+		return {}
+	var lighting: Resource = document.active_frame().lighting
+	if lighting != null:
+		for light in lighting.lights():
+			if light.id == editable_light_id and light.kind != Lighting.Kind.AMBIENT:
+				return light
+	return {}
+
+func _light_handle(light: Dictionary) -> Vector2:
+	var anchor := to_screen(light.position)
+	if light.kind == Lighting.Kind.DIRECTIONAL:
+		return anchor + Vector2(light.direction) * 35.0
+	return anchor
+
+func _draw_light_handle() -> void:
+	var light := _selected_light()
+	if light.is_empty():
+		return
+	var point := _light_handle(light)
+	if light.kind == Lighting.Kind.DIRECTIONAL:
+		draw_line(to_screen(light.position), point, Color("ffd176"), 2.0, true)
+	draw_circle(point, 7.0, Color("26222c"))
+	draw_arc(point, 7.0, 0.0, TAU, 20, Color("ffd176"), 2.0, true)
+	draw_circle(point, 2.0, Color("ffd176"))
+
+func _light_input(event: InputEvent) -> bool:
+	if not event is InputEventMouse:
+		return false
+	var point: Vector2 = event.position - global_position
+	if not _drag_light.is_empty():
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			_finish_light_drag()
+			return true
+		if event is InputEventMouseMotion:
+			if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+				_finish_light_drag()
+				return true
+			var edit: Dictionary
+			if _drag_light.kind == Lighting.Kind.DIRECTIONAL:
+				var direction := point - to_screen(_drag_light.position)
+				if direction.is_zero_approx():
+					return true
+				edit = {"direction": direction.normalized()}
+			else:
+				var limit := Vector2.ONE * Lighting.MAX_COORDINATE
+				edit = {"position": ((point - offset) / zoom).clamp(-limit, limit)}
+			_drag_light_frame.lighting.update_light(_drag_light.id, edit)
+			queue_redraw()
+			return true
+		return false
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or not event.pressed:
+		return false
+	if stroke != null or shaping or selection_drawing or event.alt_pressed or event.ctrl_pressed or event.shift_pressed:
+		return false
+	if not Rect2(Vector2.ZERO, size).has_point(point) or not _tools_available():
+		return false
+	var light := _selected_light()
+	if light.is_empty() or _light_handle(light).distance_to(point) > 11.0:
+		return false
+	_drag_light = light
+	_drag_light_frame = document.active_frame()
+	_drag_light_before = _drag_light_frame.lighting.copy()
+	return true
+
+func _finish_light_drag() -> void:
+	if _drag_light.is_empty():
+		return
+	var frame := _drag_light_frame
+	var before := _drag_light_before
+	_drag_light.clear()
+	_drag_light_frame = null
+	_drag_light_before = null
+	if document != null:
+		document.record_lighting_change(frame, before)
+
+func _draw_surface_channel(visible: Rect2) -> bool:
+	if not editing_enabled or not surface_preview or surface_channel.is_empty():
+		return false
+	var layer: Resource = document.active_layer()
+	if not layer.visible:
+		return true
+	var keys: Dictionary = {}
+	for plane in [layer.paint_tiles, layer.height_tiles, layer.normal_tiles, layer.reflectance_tiles]:
+		for key in plane:
+			keys[key] = true
+	for key in keys:
+		var origin: Vector2i = key * Document.TILE_SIZE
+		var rectangle := Rect2(to_screen(Vector2(origin)), Vector2.ONE * Document.TILE_SIZE * zoom)
+		if not rectangle.intersects(visible):
+			continue
+		if not _surface_textures.has(key):
+			var image: Image
+			if surface_channel == "normal":
+				image = Surface.normal_tile(layer, key, document.dimensions)
+			else:
+				image = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RGBA8)
+				var source: Image = layer.plane_tiles(surface_channel).get(key)
+				for y in range(Document.TILE_SIZE):
+					for x in range(Document.TILE_SIZE):
+						var color := source.get_pixel(x, y) if source != null else Color(0, 0, 0, 0)
+						var value := color.r * color.a
+						if surface_channel == "reflectance":
+							value = lerpf(layer.specular_strength, color.r, color.a)
+						image.set_pixel(x, y, Color(value, value, value))
+			_surface_textures[key] = ImageTexture.create_from_image(image)
+		var cropped := rectangle.intersection(Rect2(offset, Vector2(document.dimensions) * zoom))
+		draw_texture_rect_region(_surface_textures[key], cropped,
+			Rect2((cropped.position - rectangle.position) / zoom, cropped.size / zoom))
+	return true
+
+func _draw_lighting(visible: Rect2) -> bool:
+	var frame: Resource = document.active_frame() if preview_frame_id < 0 else document.find_frame(preview_frame_id)
+	if frame == null or frame.lighting == null or not frame.lighting.has_visible_lights():
+		if lighting_view != null:
+			remove_child(lighting_view)
+			lighting_view.queue_free()
+			lighting_view = null
+			_picker_lighting_pixels = null
+			_picker_lighting_revision = -1
+		return false
+	if lighting_view == null:
+		lighting_view = LightingView.new()
+		add_child(lighting_view)
+	var keys: Array = document.composite_keys(frame.id, true, ctrl_held)
+	lighting_view.present(document, frame, keys, size, visible, offset, zoom, ctrl_held)
+	draw_texture(lighting_view.get_texture(), Vector2.ZERO)
+	return true
 
 func _sync_onion_context() -> void:
 	if document == null:
@@ -740,13 +1186,13 @@ func _draw_onion(visible: Rect2) -> void:
 			continue
 		var frame: Resource = document.frames[neighbor]
 		var tint := Color("ed6262") if neighbor < index else Color("519ce8")
-		for key in document.composite_keys(frame.id):
+		for key in document.composite_keys(frame.id, false, false, false):
 			var rectangle := Rect2(offset + Vector2(key * Document.TILE_SIZE) * zoom, Vector2.ONE * Document.TILE_SIZE * zoom)
 			if not rectangle.intersects(visible):
 				continue
 			var cache_key := Vector3i(frame.id, key.x, key.y)
 			if not onion_textures.has(cache_key):
-				var image: Image = document.composite_tile(key, frame.id)
+				var image: Image = document.composite_tile(key, frame.id, false, false, false)
 				for y in range(Document.TILE_SIZE):
 					for x in range(Document.TILE_SIZE):
 						var alpha := image.get_pixel(x, y).a

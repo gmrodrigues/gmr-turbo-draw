@@ -11,7 +11,7 @@ if [[ "${1:-}" == "--visual" ]]; then
   exec_args=()
   shift
 fi
-for suite in m1 m2 m3 m4 sketch alt planes guide picker m6 context integration area shadow_preview paint_closure sketch_preview history_keys; do
+for suite in m1 m2 m3 m4 sketch alt planes guide picker m6 context integration area shadow_preview paint_closure sketch_preview history_keys lighting_model lighting_preview mixed_lighting; do
   suite_log="$test_home/$suite.txt"
   if ! timeout "${TURBO_DRAW_TEST_TIMEOUT:-180}" "${GODOT_BIN:-godot}" --path "$project_root" "${exec_args[@]}" --script "res://tests/${suite}_test.gd" "$@" > "$suite_log" 2>&1; then
     cat "$suite_log"

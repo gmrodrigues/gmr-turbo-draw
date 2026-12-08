@@ -1,0 +1,147 @@
+{
+  "checks": 35,
+  "failures": 0,
+  "godot": "4.7.2-stable (official)",
+  "results": [
+    {
+      "message": "Viewport do teste tem 1280×800",
+      "passed": true
+    },
+    {
+      "message": "Runtime exportado sem editor",
+      "passed": true
+    },
+    {
+      "message": "Entrada de ponteiro desenha no pacote",
+      "passed": true
+    },
+    {
+      "message": "Traço gera histórico no pacote",
+      "passed": true
+    },
+    {
+      "message": "Esc seleciona borracha temporária no pacote",
+      "passed": true
+    },
+    {
+      "message": "Esc apaga no pacote sem mudar ferramenta anterior",
+      "passed": true
+    },
+    {
+      "message": "Soltar Esc restaura pincel no pacote",
+      "passed": true
+    },
+    {
+      "message": "Alt abre conta-gotas e lupa 4x no pacote",
+      "passed": true
+    },
+    {
+      "message": "Conta-gotas escolhe cor sem alterar tinta ou histórico no pacote",
+      "passed": true
+    },
+    {
+      "message": "Soltar Alt oculta lupa no pacote",
+      "passed": true
+    },
+    {
+      "message": "Ctrl desenha em esboço separado no pacote",
+      "passed": true
+    },
+    {
+      "message": "Soltar Ctrl mantém as duas opções de esboço ativas por padrão",
+      "passed": true
+    },
+    {
+      "message": "Sombra escurece a pintura na composição do pacote",
+      "passed": true
+    },
+    {
+      "message": "Paleta do pacote usa somente subcamadas de pintura",
+      "passed": true
+    },
+    {
+      "message": "Seleção limita entrada sintética do pacote",
+      "passed": true
+    },
+    {
+      "message": "Undo do pacote restaura pixels antes do traço selecionado",
+      "passed": true
+    },
+    {
+      "message": "Redo recupera traço recortado pelo pacote",
+      "passed": true
+    },
+    {
+      "message": "Pressão sintética baixa e alta alteram opacidade no pacote",
+      "passed": true
+    },
+    {
+      "message": "Opacidade de esboço padrão é 40% no pacote",
+      "passed": true
+    },
+    {
+      "message": "Pacote mostra seletores azul e laranja por padrão",
+      "passed": true
+    },
+    {
+      "message": "Timeline duplica quadro no pacote",
+      "passed": true
+    },
+    {
+      "message": "Pacote Web salva projeto editável",
+      "passed": true
+    },
+    {
+      "message": "Pacote Web reabre projeto editável",
+      "passed": true
+    },
+    {
+      "message": "Reabertura conserva pixels, quadros e duração",
+      "passed": true
+    },
+    {
+      "message": "Pacote reabre esboços e preferência de visibilidade",
+      "passed": true
+    },
+    {
+      "message": "Pacote reabre opacidade de esboço em 95%",
+      "passed": true
+    },
+    {
+      "message": "Pacote reabre cores de visualização escolhidas",
+      "passed": true
+    },
+    {
+      "message": "Espaço inicia animação pelo relógio real no pacote",
+      "passed": true
+    },
+    {
+      "message": "Espaço para animação e restaura edição no pacote",
+      "passed": true
+    },
+    {
+      "message": "Pacote exporta sequência PNG",
+      "passed": true
+    },
+    {
+      "message": "PNG exportado conserva dimensões e desenho",
+      "passed": true
+    },
+    {
+      "message": "Sequência do pacote exclui esboço visível",
+      "passed": true
+    },
+    {
+      "message": "Pacote ativa viewport de iluminação",
+      "passed": true
+    },
+    {
+      "message": "Pacote renderiza tinta iluminada preservando alfa",
+      "passed": true
+    },
+    {
+      "message": "Pacote libera viewport ao desligar iluminação",
+      "passed": true
+    }
+  ]
+}

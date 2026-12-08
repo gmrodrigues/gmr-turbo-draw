@@ -1,7 +1,7 @@
 ---
 id: DRAW-78
 title: Pintar relevo e gerar mapas de normais por camada
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-08T12:57:00Z'
 labels:
@@ -23,7 +23,13 @@ Adicionar subcamada de altura com edição não destrutiva e importação de nor
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Pintar e apagar altura, ajustar intensidade e visualizar relevo e resposta a luz móvel sem alterar cor base.
-- [ ] #2 Gerar normais sem costuras entre blocos, com padding adequado e atualização de vizinhança em bordas editadas.
-- [ ] #3 Importar normais com verificação de dimensões, alinhamento e convenção de eixos; preservar mapas independentes por camada/quadro.
+- [x] #1 Pintar e apagar altura, ajustar intensidade e visualizar relevo e resposta a luz móvel sem alterar cor base.
+- [x] #2 Gerar normais sem costuras entre blocos, com padding adequado e atualização de vizinhança em bordas editadas.
+- [x] #3 Importar normais com verificação de dimensões, alinhamento e convenção de eixos; preservar mapas independentes por camada/quadro.
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Relevo recebe pincel e borracha com histórico. As normais consultam blocos vizinhos e a importação exige as dimensões da página. Testes verificam continuidade, persistência e independência dos mapas por quadro. [Relatório M9](../../docs/validation/M9.md).
+<!-- SECTION:NOTES:END -->

@@ -1,5 +1,6 @@
 extends Node
 
+const Bake = preload("res://scripts/io/lighting_bake.gd")
 const Document = preload("res://scripts/model/drawing_document.gd")
 const Store = preload("res://scripts/io/project_store.gd")
 var app: Control
@@ -204,6 +205,73 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		var capture := OS.get_environment("TURBO_DRAW_SMOKE_CAPTURE")
 		if not capture.is_empty(): check(stage.get_texture().get_image().save_png(capture) == OK, "Captura do runtime exportado")
+	var lighting_panel: VBoxContainer = app.lighting_panel
+	lighting_panel.expanded.button_pressed = true
+	lighting_panel.kind_picker.select(0)
+	lighting_panel._add()
+	lighting_panel.fields.intensity.value = 0.3
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(app.canvas.lighting_view != null, "Pacote ativa viewport de iluminação")
+	if app.canvas.lighting_view != null and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var lit_image: Image = app.canvas.lighting_view.get_texture().get_image()
+		var point := Vector2i(20, 20)
+		var paint_pixel := lit_image.get_pixelv(Vector2i(app.canvas.to_screen(Vector2(point))))
+		check(paint_pixel.r < document.get_pixel(point).r and paint_pixel.r > 0.02 and paint_pixel.a > 0.99,
+			"Pacote renderiza tinta iluminada preservando alfa")
+		var lit_path := "user://package-lit.png"
+		await app.files.export_lit_to(lit_path)
+		var baked := Image.load_from_file(lit_path)
+		check(baked != null and absf(baked.get_pixelv(point).r - paint_pixel.r) < 0.04,
+			"Pacote grava PNG com a aparência iluminada da prévia")
+		var lit_sequence: Dictionary = await app.files.build_illuminated_sequence("user://package-illuminated")
+		check(lit_sequence.get("frames", 0) == 2, "Pacote aguarda quadro iluminado antes de gravar a sequência")
+	var normal_path := "user://package-normal.png"
+	var normals := Image.create(document.dimensions.x, document.dimensions.y, false, Image.FORMAT_RGBA8)
+	normals.fill(Color(0.5, 0.5, 1.0))
+	check(normals.save_png(normal_path) == OK and app.files.import_normal_from(normal_path),
+		"Pacote importa normais alinhadas à página")
+	var archive_path := "user://package-surface.zip"
+	await app.files.export_surface_to(archive_path)
+	var archive := ZIPReader.new()
+	var opened := archive.open(archive_path) == OK
+	check(opened and archive.file_exists("channels.json"), "Pacote publica ZIP com mapas de superfície e manifesto")
+	if opened:
+		archive.close()
+	lighting_panel.enabled_input.button_pressed = false
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(app.canvas.lighting_view == null, "Pacote libera viewport ao desligar iluminação")
+	var reference := document.add_reference_layer()
+	check(reference != null and not reference.reference_scene.is_empty(), "Pacote cria referência 3D")
+	if DisplayServer.get_name() != "headless":
+		var active_frame: Resource = document.active_frame()
+		var three_dimensional := await Bake.image_for_frame(document, active_frame, get_tree(), false)
+		active_frame.lighting.enabled = true
+		var mixed := await Bake.image_for_frame(document, active_frame, get_tree(), true)
+		var center: Vector2i = document.dimensions / 2
+		var unlit := three_dimensional.get_pixelv(center)
+		var lit := mixed.get_pixelv(center)
+		check(unlit.a > 0.98 and unlit.r > 0.2 and unlit.is_equal_approx(lit),
+			"Pacote preserva luz própria da referência 3D no PNG iluminado")
+		await app.files.export_lit_to("user://package-mixed.png")
+		var result := Image.load_from_file("user://package-mixed.png")
+		check(result != null and result.get_pixelv(center).is_equal_approx(lit),
+			"Pacote publica PNG misto com o mesmo resultado")
+		var mixed_sequence: Dictionary = await app.files.build_illuminated_sequence("user://package-mixed-sequence")
+		check(mixed_sequence.get("frames", 0) == document.frames.size(), "Pacote exporta sequência mista completa")
+		var frame_index: int = document.frames.find(active_frame)
+		var saved_frame := Image.load_from_file("user://package-mixed-sequence/frame_%04d.png" % (frame_index + 1))
+		check(saved_frame != null and saved_frame.get_pixelv(center).is_equal_approx(lit),
+			"Sequência mista preserva cor e alfa do mesmo quadro")
+		var filename := "user://package-mixed-sequence/frame_%04d.png" % (frame_index + 1)
+		var previous := FileAccess.get_file_as_bytes(filename)
+		RenderingServer.frame_pre_draw.connect(app.files._cancel_project_job, CONNECT_ONE_SHOT)
+		var cancelled: Dictionary = await app.files.build_illuminated_sequence("user://package-mixed-sequence", true)
+		check(cancelled.is_empty() and FileAccess.get_file_as_bytes(filename) == previous,
+			"Pacote cancela renderização mista sem substituir sequência anterior")
+
 	print("RESULT PACKAGE: %d checks, %d failures" % [checks, failures])
 	if OS.has_feature("web"):
 		JavaScriptBridge.get_interface("window").turboDrawSmokeReport = JSON.stringify(

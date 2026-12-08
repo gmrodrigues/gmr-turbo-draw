@@ -1,0 +1,41 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 620.70.06 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4060 Ti
+
+PASS Camada 3D bloqueia pintura raster acidental
+PASS Rejeita hierarquia 3D cíclica
+PASS Cena editável aceita material validado
+PASS Valida pose da peça em coordenadas locais do pai
+PASS Undo restaura cena sem alterar camadas 2D
+PASS Segunda camada usa mundo e transformação próprios
+PASS Salva cena mista
+PASS Reabertura preserva parâmetros sem gravar cache 3D
+PASS Arquivo misto rejeita tipos de peça fora do esquema
+PASS Reordena referência na pilha compartilhada
+PASS Desfazer restaura ordem mista
+PASS Referência 3D renderiza em fundo transparente
+PASS Luz 2D preserva o RGB do objeto iluminado em 3D
+PASS Receptor 2D ainda responde à luz 2D
+PASS Camada superior e transparência seguem a pilha
+PASS Grava exemplo misto iluminado
+PASS Grava exemplo misto editável
+PASS Material transparente não escurece duas vezes na composição 2D
+PASS Opacidade mistura referência com alfa
+PASS Ocultar referência remove sua contribuição
+PASS Opacidade zero não contribui com cor ou alfa
+PASS Reabrir recompõe o mesmo PNG misto
+PASS Janela respeita dimensão solicitada: 1280x800
+PASS Janela respeita dimensão solicitada: 1160x760
+PASS Pan, zoom e janela preservam alinhamento misto
+PASS Transformações do editor não recompõem cena 3D
+PASS Lupa escolhe cor da composição mista
+PASS Duplica camada sem compartilhar resultado renderizado
+PASS Editar pose da camada duplicada não altera a original
+PASS Duplicar quadro copia parâmetros 3D sem cache
+PASS Alterar câmera da cópia não muta quadro anterior
+PASS Reprodução espera preparações 3D dos quadros
+PASS Sequência mista aguarda as referências dos dois quadros
+PASS Interrupção da renderização preserva sequência mista anterior
+PASS Rasterização mantém cena editável e cria camada 2D
+PASS Undo remove apenas a cópia rasterizada
+PASS Excluir referência libera cache
+RESULT MIXED LIGHTING: 37 checks, 0 failures

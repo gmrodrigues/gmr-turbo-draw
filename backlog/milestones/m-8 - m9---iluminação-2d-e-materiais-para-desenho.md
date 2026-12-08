@@ -13,7 +13,7 @@ Perfis de saída: aparência pronta com iluminação incorporada e dados de cor 
 
 Desenvolvimento inicial 2D não espera a M8 inteira; integração mista depende de DRAW-59, DRAW-71 e DRAW-72. Medir linha de base antes da implementação e definir metas de p50/p95/p99 e memória no mesmo ambiente. Validar Linux, Web/Compatibility e uso físico Wacom separadamente de testes automatizados.
 
-Todas as tarefas estão em To Do; planejamento não comprova implementação. Concluir somente com evidências visuais, funcionais e de desempenho, documentação e critérios de cada tarefa atendidos.
+O [relatório M9](../../docs/validation/M9.md) registra a linha de base e a integração em andamento. A conclusão exige evidências visuais, funcionais e de desempenho, documentação e critérios de cada tarefa atendidos.
 
 ## Tarefas e ordem de execução
 

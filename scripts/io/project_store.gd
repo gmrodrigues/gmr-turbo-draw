@@ -3,7 +3,11 @@ extends RefCounted
 const Document = preload("res://scripts/model/drawing_document.gd")
 const Layer = preload("res://scripts/model/drawing_layer.gd")
 const FORMAT := "gmr-turbo-draw"
-const VERSION := 6
+const Blocker = preload("res://scripts/model/shadow_blocker.gd")
+const BASE_VERSION := 6
+const LIGHTING_VERSION := 7
+const VERSION := 8
+const ReferenceScene = preload("res://scripts/model/reference_scene.gd")
 const MAX_ARCHIVE_BYTES := 256 * 1024 * 1024
 const MAX_MANIFEST_BYTES := 4 * 1024 * 1024
 const MAX_TILES := 16384
@@ -159,6 +163,20 @@ static func _read_manifest(reader: ZIPReader, entries: Dictionary, job: Dictiona
 			return _failure("Duração do quadro inválida (1 a 600 exposições).")
 		var frame := Document.Frame.new(int(spec.id))
 		frame.duration_ticks = int(spec.duration_ticks)
+		if data.version >= 7 and spec.has("lighting") and not frame.ensure_lighting().load_archive(spec.lighting):
+			return _failure("Iluminação do quadro inválida.")
+		if data.version >= 7 and spec.has("blockers"):
+			if not spec.blockers is Array or spec.blockers.size() > Blocker.MAX_TOTAL_VERTICES / 3:
+				return _failure("Quantidade de bloqueadores inválida.")
+			var total_vertices := 0
+			for entry in spec.blockers:
+				var blocker := Blocker.new()
+				if not blocker.load_archive(entry):
+					return _failure("Bloqueador inválido.")
+				total_vertices += blocker.vertices.size()
+				if total_vertices > Blocker.MAX_TOTAL_VERTICES:
+					return _failure("Limite de vértices de bloqueadores excedido.")
+				frame.shadow_blockers.append(blocker)
 		var prefix := "" if data.version == 1 else "frames/%d/" % frame.id
 		var error := await _read_layers(spec, frame, document, reader, entries, expected, layer_ids, totals, prefix, 2 if legacy_grid else int(data.version), job)
 		if not error.is_empty():
@@ -215,11 +233,52 @@ static func _read_layers(frame_spec: Dictionary, frame: Resource, document: Reso
 				error = await _read_tiles(spec[field], layer.plane_tiles(plane), document, reader, entries, expected, totals, base + plane + "/", job)
 				if not error.is_empty():
 					return error
+		if version >= 7:
+			for field in ["paint_receives_light", "line_receives_light"]:
+				if spec.has(field):
+					if not spec[field] is bool:
+						return "Política de iluminação da camada inválida."
+					layer.set(field, spec[field])
+			for plane in Document.Layer.SURFACE_PLANES:
+				var field: String = plane + "_tiles"
+				if not spec.has(field):
+					continue
+				if not spec[field] is Array:
+					return "Mapa de superfície inválido."
+				error = await _read_tiles(spec[field], layer.plane_tiles(plane), document, reader, entries, expected, totals, base + plane + "/", job)
+				if not error.is_empty():
+					return error
+			if spec.has("surface") and not _read_surface(layer, spec.surface):
+				return "Material da camada inválido."
+		if version >= 8 and spec.has("reference_scene"):
+			if not ReferenceScene.valid(spec.reference_scene) or not layer.tiles.is_empty() or not layer.paint_tiles.is_empty() or not layer.shadow_tiles.is_empty() or not layer.sketch_tiles.is_empty():
+				return "Cena de referência 3D inválida."
+			for plane in Document.Layer.SURFACE_PLANES:
+				if not layer.plane_tiles(plane).is_empty():
+					return "Mapas 2D não pertencem à cena 3D."
+			layer.replace_reference(spec.reference_scene)
 		frame.layers.append(layer)
 	if not _integer(frame_spec.get("active_layer_id")) or frame_spec.active_layer_id < 1 or frame_spec.active_layer_id > 2147483647 or not local_ids.has(int(frame_spec.active_layer_id)):
 		return "Camada ativa inválida."
 	frame.active_layer_id = int(frame_spec.active_layer_id)
 	return ""
+
+static func _read_surface(layer: Resource, value: Variant) -> bool:
+	if not value is Dictionary:
+		return false
+	for field in ["relief_strength", "specular_strength", "specular_gloss"]:
+		var number: Variant = value.get(field)
+		var limit := 32.0 if field == "relief_strength" else 1.0
+		if not (number is int or number is float) or not is_finite(number) or number < 0.0 or number > limit:
+			return false
+	var tint: Variant = value.get("specular_tint")
+	if not tint is String or tint.length() != 6 or not Color.html_is_valid(tint):
+		return false
+	layer.relief_strength = value.relief_strength
+	layer.specular_strength = value.specular_strength
+	layer.specular_gloss = value.specular_gloss
+	layer.specular_tint = Color(tint)
+	return true
 
 static func _read_tiles(specifications: Array, target: Dictionary, document: Resource, reader: ZIPReader, entries: Dictionary, expected: Dictionary, totals: Dictionary, prefix: String, job: Dictionary) -> String:
 	for tile in specifications:
@@ -289,13 +348,27 @@ static func save_project(document: Resource, path: String) -> String:
 static func save_project_interactive(document: Resource, path: String, job: Dictionary) -> String:
 	if path.is_empty():
 		return "Escolha um caminho para salvar."
-	var data := {"format": FORMAT, "version": VERSION, "width": document.dimensions.x, "height": document.dimensions.y,
+	var data := {"format": FORMAT, "version": BASE_VERSION, "width": document.dimensions.x, "height": document.dimensions.y,
 		"last_chosen_color": document.last_chosen_color.to_html(true), "grid": document.grid.to_dictionary(), "active_frame_id": document.active_frame_id, "fps": document.fps, "loop": document.loop, "show_all_sketches": document.show_all_sketches, "current_sketch_color": document.current_sketch_color.to_html(false), "other_sketch_color": document.other_sketch_color.to_html(false), "frames": []}
 	var count := 0
 	for frame in document.frames:
 		var frame_spec := {"id": frame.id, "duration_ticks": frame.duration_ticks, "active_layer_id": frame.active_layer_id, "layers": []}
+		if frame.lighting != null:
+			frame_spec.lighting = frame.lighting.to_archive()
+			data.version = maxi(data.version, LIGHTING_VERSION)
+		if not frame.shadow_blockers.is_empty():
+			frame_spec.blockers = []
+			for blocker in frame.shadow_blockers:
+				frame_spec.blockers.append(blocker.to_archive())
+			data.version = maxi(data.version, LIGHTING_VERSION)
 		for layer in frame.layers:
 			var spec := {"id": layer.id, "name": layer.name, "visible": layer.visible, "opacity": layer.opacity, "sketch_visible": layer.sketch_visible, "sketch_opacity": layer.sketch_opacity, "tiles": [], "sketch_tiles": [], "paint_tiles": [], "shadow_tiles": []}
+			if not layer.paint_receives_light:
+				spec.paint_receives_light = false
+				data.version = maxi(data.version, LIGHTING_VERSION)
+			if layer.line_receives_light:
+				spec.line_receives_light = true
+				data.version = maxi(data.version, LIGHTING_VERSION)
 			for key in layer.tiles:
 				count += 1
 				spec.tiles.append({"x": key.x, "y": key.y, "file": "frames/%d/layers/%d/%d_%d.png" % [frame.id, layer.id, key.x, key.y]})
@@ -306,6 +379,22 @@ static func save_project_interactive(document: Resource, path: String, job: Dict
 				for key in layer.plane_tiles(plane):
 					count += 1
 					spec[plane + "_tiles"].append({"x": key.x, "y": key.y, "file": "frames/%d/layers/%d/%s/%d_%d.png" % [frame.id, layer.id, plane, key.x, key.y]})
+			if layer.relief_strength != 4.0 or layer.specular_strength != 0.0 or layer.specular_gloss != 0.5 or layer.specular_tint != Color.WHITE:
+				spec.surface = {"relief_strength": layer.relief_strength, "specular_strength": layer.specular_strength,
+					"specular_gloss": layer.specular_gloss, "specular_tint": layer.specular_tint.to_html(false)}
+				data.version = maxi(data.version, LIGHTING_VERSION)
+			for plane in Document.Layer.SURFACE_PLANES:
+				var tiles: Dictionary = layer.plane_tiles(plane)
+				if not tiles.is_empty():
+					var field := "%s_tiles" % plane
+					spec[field] = []
+					data.version = maxi(data.version, LIGHTING_VERSION)
+					for key in tiles:
+						count += 1
+						spec[field].append({"x": key.x, "y": key.y, "file": "frames/%d/layers/%d/%s/%d_%d.png" % [frame.id, layer.id, plane, key.x, key.y]})
+			if not layer.reference_scene.is_empty():
+				spec.reference_scene = layer.reference_scene
+				data.version = VERSION
 			frame_spec.layers.append(spec)
 		data.frames.append(frame_spec)
 	if count > MAX_TILES:
@@ -324,7 +413,7 @@ static func save_project_interactive(document: Resource, path: String, job: Dict
 		for layer in frame.layers:
 			if error != OK:
 				break
-			for plane in ["line", "sketch", "paint", "shadow"]:
+			for plane in ["line", "sketch", "paint", "shadow"] + Document.Layer.SURFACE_PLANES:
 				if error != OK:
 					break
 				var prefix := "frames/%d/layers/%d/" % [frame.id, layer.id]
