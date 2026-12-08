@@ -104,6 +104,10 @@ A [M7 — Otimização](<backlog/milestones/m-6 - m7---otimização.md>) reúne 
 
 A [M8 — Camadas 3D e biblioteca de referências articuladas](<backlog/milestones/m-7 - m8---camadas-3d-e-biblioteca-de-referências-articu.md>) reúne 17 tarefas planejadas: composição 2D/3D com transparência, catálogo visual, objetos compostos com rigs e parâmetros, câmera, poses, persistência, histórico e exportação. Inclui árvores, bonecos masculinos/femininos/crianças, animais, motos, carros, naves, casas modulares, prédios, pedras, montanhas, móveis e cadeiras. Todas as tarefas estão em **To Do**; a funcionalidade ainda não está implementada.
 
+A [M9 — Iluminação 2D e materiais para desenho](<backlog/milestones/m-8 - m9---iluminação-2d-e-materiais-para-desenho.md>) reúne 10 tarefas planejadas para luz ambiente, pontual e direcional, receptores por camada, sombras projetadas, relevo/normais, materiais, presets, animação e exportação iluminada. Todas as tarefas estão em **To Do**; a funcionalidade ainda não está implementada.
+
+A [M10 — Formato de assets GMR e adaptador Godot](<backlog/milestones/m-9 - m10---formato-de-assets-gmr-e-adaptador-godot.md>) reúne 11 tarefas planejadas para o pacote neutro `.gmrtd` (JSON e PNGs em ZIP), camadas lógicas, clipes, pivôs, encaixes, perfis de aparência pronta e iluminação dinâmica, importador Godot, reimportação e leitor independente. Referências 3D são exportadas como sprites 2D; malhas e rigs 3D ficam fora desta entrega. Todas as tarefas estão em **To Do**; a funcionalidade ainda não está implementada.
+
 ## Executar a aplicação Godot
 
 Versão de referência: **Godot 4.7.2 stable**, GDScript e renderizador Compatibility. Instale o Godot e deixe `godot` no PATH, ou defina `GODOT_BIN=/caminho/para/godot`.
