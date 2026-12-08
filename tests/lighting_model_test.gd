@@ -160,7 +160,7 @@ func _initialize() -> void:
 	raised.finish()
 	verify(untouched.layers[0].height_tiles[Vector2i.ZERO].get_pixel(30, 25).a > 0.99,
 		"Pincel de relevo preenche altura sem exigir tinta na camada")
-	var erase_height := Stroke.new(relief_doc, Vector2(30, 25), Color.WHITE, 8, 1.0, true, 1, false, "height")
+	var erase_height := Stroke.new(relief_doc, Vector2(30, 25), Color.WHITE, 48, 1.0, true, 1, false, "height")
 	erase_height.add_point(Vector2(30, 25), 1.0, true)
 	erase_height.finish()
 	verify(untouched.layers[0].height_tiles.is_empty() and untouched.layers[0].paint_tiles.is_empty(),

@@ -31,9 +31,16 @@ var undo_button: Button
 var redo_button: Button
 var brush_button: Button
 var eraser_button: Button
+var smudge_button: Button
+var smoothing_button: Button
+var smudge_controls: VBoxContainer
+var smudge_size_input: SpinBox
+var smudge_strength_input: SpinBox
+var smudge_drag_input: SpinBox
 var color_button: ColorPickerButton
 var size_input: SpinBox
 var opacity_input: SpinBox
+var softness_input: SpinBox
 var pressure_input: OptionButton
 var layer_panel: VBoxContainer
 var reference_dialog: AcceptDialog
@@ -133,6 +140,23 @@ func _ready() -> void:
 	eraser_button = button("Borracha · E", func(): select_tool(true))
 	eraser_button.toggle_mode = true
 	tools.add_child(eraser_button)
+	smudge_button = button("Espalhar", func(): select_tool(false, true))
+	smudge_button.toggle_mode = true
+	smudge_button.tooltip_text = "Arrasta a cor da subcamada ativa. Em Relevo ou Normais, arrasta a altura."
+	tools.add_child(smudge_button)
+	smoothing_button = button("Suavizar", func(): select_tool(false, false, true))
+	smoothing_button.toggle_mode = true
+	smoothing_button.tooltip_text = "Reduz transições bruscas na subcamada ativa. Em Relevo ou Normais, suaviza a altura."
+	tools.add_child(smoothing_button)
+	smudge_controls = VBoxContainer.new()
+	smudge_controls.hide()
+	tools.add_child(smudge_controls)
+	smudge_size_input = _smudge_control("Tamanho do borrão · px", 128, 24, "Largura da área que arrasta o pigmento.")
+	smudge_size_input.value_changed.connect(func(value: float): canvas.smudge_size = value)
+	smudge_strength_input = _smudge_control("Força · %", 100, 65, "Quanto do pigmento arrastado se mistura com a cor de destino.", 0)
+	smudge_strength_input.value_changed.connect(func(value: float): canvas.smudge_strength = value / 100.0)
+	smudge_drag_input = _smudge_control("Arraste · %", 100, 60, "Distância de onde a ferramenta puxa o pigmento.")
+	smudge_drag_input.value_changed.connect(func(value: float): canvas.smudge_drag = value / 100.0)
 	tools.add_child(label("FORMAS", 13))
 	var shapes := GridContainer.new()
 	shapes.columns = 2
@@ -176,6 +200,14 @@ func _ready() -> void:
 	opacity_input.value = 100
 	opacity_input.value_changed.connect(func(value: float): canvas.brush_opacity = value / 100.0)
 	tools.add_child(opacity_input)
+	var softness_label := label("Borda difusa · %", 13)
+	softness_label.tooltip_text = "0% mantém a borda firme. Aumente para suavizar a transição nas bordas do pincel."
+	tools.add_child(softness_label)
+	softness_input = SpinBox.new()
+	softness_input.max_value = 100
+	softness_input.tooltip_text = "Desenho e relevo têm ajustes de borda independentes."
+	softness_input.value_changed.connect(func(value: float): canvas.set_brush_softness(value / 100.0))
+	tools.add_child(softness_input)
 	tools.add_child(label("Pressão da caneta", 13))
 	pressure_input = OptionButton.new()
 	for mode in ["Desligada", "Tamanho", "Opacidade"]:
@@ -194,6 +226,7 @@ func _ready() -> void:
 	body.add_child(canvas)
 	canvas.cursor_moved.connect(_cursor_moved)
 	canvas.tool_mode_changed.connect(_update_context)
+	canvas.tool_mode_changed.connect(func(): softness_input.set_value_no_signal(canvas.get_brush_softness() * 100.0))
 	canvas.input_sample.connect(_pen_sample)
 	canvas.stroke_finished.connect(diagnostics.stroke_finished)
 	canvas.temporary_eraser_changed.connect(_update_tool_buttons)
@@ -400,6 +433,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 
+func _smudge_control(title: String, maximum: int, initial: int, hint: String, minimum := 1) -> SpinBox:
+	smudge_controls.add_child(label(title, 13))
+	var field := SpinBox.new()
+	field.min_value = minimum
+	field.max_value = maximum
+	field.value = initial
+	field.tooltip_text = hint
+	smudge_controls.add_child(field)
+	return field
+
 func fit_canvas() -> void:
 	canvas.fit_document()
 
@@ -411,25 +454,32 @@ func choose_color(value: Color) -> void:
 	color_button.color = value
 	color_history.choose(value)
 
-func select_tool(erasing: bool) -> void:
+func select_tool(erasing: bool, smudging := false, smoothing := false) -> void:
 	canvas.finish_stroke()
 	canvas.eraser = erasing
+	canvas.smudge_enabled = smudging
+	canvas.smoothing_enabled = smoothing
 	canvas.shape_kind = -1
 	_update_tool_buttons()
 
 func select_shape(kind: int) -> void:
 	canvas.finish_stroke()
 	canvas.eraser = false
+	canvas.smudge_enabled = false
+	canvas.smoothing_enabled = false
 	canvas.shape_kind = kind
 	_update_tool_buttons()
 
 func _update_tool_buttons(_temporary := false) -> void:
-	brush_button.button_pressed = canvas.shape_kind < 0 and not (canvas.eraser or canvas.escape_held)
+	brush_button.button_pressed = canvas.shape_kind < 0 and not (canvas.eraser or canvas.escape_held or canvas.smudge_enabled or canvas.smoothing_enabled)
+	smudge_button.button_pressed = canvas.smudge_enabled and not canvas.escape_held
+	smudge_controls.visible = canvas.smudge_enabled
+	smoothing_button.button_pressed = canvas.smoothing_enabled and not canvas.escape_held
 	eraser_button.button_pressed = canvas.eraser or canvas.escape_held
 	for kind in range(shape_buttons.size()):
 		shape_buttons[kind].button_pressed = canvas.shape_kind == kind
 	canvas.queue_redraw()
-	_update_context()
+	canvas.tool_mode_changed.emit()
 
 func _build_grid_panel(panel: VBoxContainer) -> void:
 	panel.add_child(label("GRADE", 13))
@@ -770,15 +820,24 @@ func _update_context() -> void:
 	if canvas.area_busy:
 		context_info.text = "Calculando região… · Esc cancela sem alterar a tinta"
 		return
+	if canvas.relief_held:
+		if canvas._erasing():
+			context_info.text = "Relevo · Borracha"
+		else:
+			context_info.text = "Relevo · " + _brush_tool_name()
+		return
 	if canvas.selection_held:
 		context_info.text = "Seleção · Pinte para selecionar · Feche no marcador · Dois toques: varinha mágica · 1: limpar · 2: tudo"
 		return
 	if canvas.area_held:
 		context_info.text = "Balde · Clique para " + ("apagar" if canvas._erasing() else "preencher") + " região contígua · Subcamada: " + {"line": "traço", "paint": "pintura", "shadow": "sombra", "sketch": "esboço"}[canvas.current_plane()]
 		return
+	if canvas.normals_shortcut:
+		context_info.text = "Normais da camada · Arraste os controles de luz · Caps Lock para voltar"
+		return
 	var grid = canvas.document.grid
 	var options := PackedStringArray()
-	var title := "Borracha" if canvas.eraser else "Pincel"
+	var title := _brush_tool_name()
 	if canvas.shape_kind >= 0:
 		title = Shape.NAMES[canvas.shape_kind]
 		options.append(_option_text(1, "Ângulo de 45°" if canvas.shape_kind == Shape.Kind.LINE else "Proporção", canvas.shape_proportional))
@@ -791,3 +850,12 @@ func _update_context() -> void:
 		options.append(_option_text(1, "Grade", grid.visible))
 		options.append(_option_text(2, "Ímã das formas", grid.magnet))
 	context_info.text = title + "  |  " + "  ·  ".join(options) + ("  |  Números: alternar · Esc: cancelar arrasto" if canvas.shape_kind >= 0 else "  |  A: balde · S: seleção")
+
+func _brush_tool_name() -> String:
+	if canvas.eraser:
+		return "Borracha"
+	if canvas.smudge_enabled:
+		return "Espalhar"
+	if canvas.smoothing_enabled:
+		return "Suavizar"
+	return "Pincel"

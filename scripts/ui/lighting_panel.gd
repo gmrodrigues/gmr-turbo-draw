@@ -119,7 +119,7 @@ func _ready() -> void:
 	_action(blocker_details, "Excluir bloqueador", _delete_blocker)
 	controls.add_child(HSeparator.new())
 	surface_picker = OptionButton.new()
-	for title in ["Desenho", "Pintar relevo", "Ver normais", "Pintar reflexo"]:
+	for title in ["Desenho", "Pintar relevo · Q", "Ver normais", "Pintar reflexo"]:
 		surface_picker.add_item(title)
 	surface_picker.item_selected.connect(func(_index: int): _surface_mode())
 	controls.add_child(surface_picker)

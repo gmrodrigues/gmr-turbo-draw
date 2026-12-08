@@ -91,6 +91,15 @@ var _reference_pending := false
 var _reference_running := false
 var _picker_lighting_revision := -1
 var _picker_lighting_pixels: Image
+var smudge_enabled := false
+var smoothing_enabled := false
+var smudge_size := 24.0
+var smudge_strength := 0.65
+var smudge_drag := 0.6
+var brush_softness := 0.0
+var relief_softness := 1.0
+var relief_held := false
+var normals_shortcut := false
 var surface_channel := ""
 var surface_level := 1.0
 var surface_preview := false
@@ -285,6 +294,7 @@ func set_surface_channel(channel: String, preview: bool) -> void:
 	surface_channel = channel
 	surface_preview = preview
 	_surface_textures.clear()
+	tool_mode_changed.emit()
 	queue_redraw()
 
 func _surface_changed(keys: Array, frame_id: int) -> void:
@@ -457,6 +467,8 @@ func _set_escape(value: bool) -> void:
 		finish_stroke()
 		_start_stroke(point)
 	temporary_eraser_changed.emit(escape_held)
+	if relief_held:
+		tool_mode_changed.emit()
 
 func _tools_available() -> bool:
 	if document == null or not editing_enabled or area_busy:
@@ -483,7 +495,8 @@ func _set_alt(value: bool) -> void:
 		_update_picker((get_local_mouse_position() - offset) / zoom, false)
 
 func _lit_picker_pixels() -> Image:
-	if lighting_view == null or DisplayServer.get_name() == "headless" or (surface_preview and not surface_channel.is_empty()):
+	var channel_preview := normals_shortcut or (surface_preview and not _active_surface_channel().is_empty())
+	if lighting_view == null or DisplayServer.get_name() == "headless" or channel_preview:
 		_picker_lighting_pixels = null
 		_picker_lighting_revision = -1
 		return null
@@ -552,23 +565,73 @@ func _set_plane_modifier(value: bool, shadow: bool) -> void:
 		finish_stroke()
 		_start_stroke(point)
 
+func _set_relief_shortcut(value: bool) -> void:
+	if relief_held == value:
+		return
+	var active_stroke := stroke != null
+	var point := Vector2.ZERO
+	if active_stroke:
+		point = stroke.previous
+	finish_stroke()
+	relief_held = value
+	_surface_textures.clear()
+	if active_stroke:
+		_start_stroke(point)
+	tool_mode_changed.emit()
+	queue_redraw()
+
+func _active_surface_channel() -> String:
+	if relief_held or ((smudge_enabled or smoothing_enabled) and (normals_shortcut or surface_channel == "normal")):
+		return "height"
+	return surface_channel
+
+func get_brush_softness() -> float:
+	return relief_softness if _active_surface_channel() == "height" else brush_softness
+
+func set_brush_softness(value: float) -> void:
+	if _active_surface_channel() == "height":
+		relief_softness = value
+	else:
+		brush_softness = value
+
+func _display_surface_channel() -> String:
+	if normals_shortcut:
+		return "normal"
+	return "height" if relief_held else surface_channel
+
+func set_normals_shortcut(value: bool) -> void:
+	if normals_shortcut == value:
+		return
+	normals_shortcut = value
+	_surface_textures.clear()
+	tool_mode_changed.emit()
+	queue_redraw()
+
 func _erasing() -> bool:
-	return eraser or escape_held or pen_inverted or side_button
+	return (eraser and not relief_held) or escape_held or pen_inverted or side_button
 
 func _start_stroke(point: Vector2) -> void:
 	if document == null or not editing_enabled or alt_held or area_busy or not document.active_layer().reference_scene.is_empty():
 		return
 	if (ctrl_held or document.active_layer().visible) and Rect2(Vector2.ZERO, Vector2(document.dimensions)).has_point(point):
-		if not surface_channel.is_empty():
-			if surface_channel == "normal" or not document.active_layer().visible:
+		var channel := _active_surface_channel()
+		var erasing := _erasing()
+		var smudging := smudge_enabled and not erasing
+		var smoothing := smoothing_enabled and not erasing
+		var size_px := smudge_size if smudging else brush_size
+		var opacity := smudge_strength if smudging else brush_opacity
+		var drag := smudge_drag if smudging else 0.0
+		if not channel.is_empty():
+			if channel == "normal" or not document.active_layer().visible:
 				return
 			var value := Color(surface_level, surface_level, surface_level)
-			stroke = Stroke.new(document, point, value, brush_size, brush_opacity,
-				_erasing(), pressure_mode, false, surface_channel)
+			stroke = Stroke.new(document, point, value, size_px, opacity,
+				erasing, pressure_mode, false, channel, get_brush_softness(), drag, smoothing)
 		else:
-			stroke = Stroke.new(document, point, brush_color, brush_size, brush_opacity,
-				_erasing(), pressure_mode, ctrl_held, "shadow" if tab_held else ("paint" if shift_held else "line"))
-		stroke.close_paint_loop = not _erasing()
+			stroke = Stroke.new(document, point, brush_color, size_px, opacity,
+				erasing, pressure_mode, ctrl_held, "shadow" if tab_held else ("paint" if shift_held else "line"),
+				get_brush_softness(), drag, smoothing)
+		stroke.close_paint_loop = not (smudge_enabled or smoothing_enabled or erasing)
 		stroke_has_samples = false
 
 func _effective_pressure() -> float:
@@ -615,7 +678,9 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and document != null and editing_enabled and not area_busy:
 			var point: Vector2 = (event.position - offset) / zoom
-			if selection_held and document.contains_pixel(Vector2i(point.floor())):
+			if relief_held:
+				_start_stroke(point)
+			elif selection_held and document.contains_pixel(Vector2i(point.floor())):
 				if event.double_click or (Time.get_ticks_msec() - last_selection_tap < 350 and point.distance_to(last_selection_point) * zoom < 12):
 					if not last_selection_before.is_empty():
 						bound_selection.restore(last_selection_before)
@@ -704,12 +769,27 @@ func finish_stroke() -> void:
 	stroke_finished.emit()
 
 func _input(event: InputEvent) -> void:
-	if _blocker_input(event) or _light_input(event):
+	if not relief_held and (_blocker_input(event) or _light_input(event)):
 		get_viewport().set_input_as_handled()
 		return
 	if area_busy and event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
 		finish_stroke()
 		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and (event.keycode == KEY_CAPSLOCK or event.physical_keycode == KEY_CAPSLOCK):
+		if event.pressed and not event.echo and _tools_available():
+			set_normals_shortcut(not normals_shortcut)
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and (event.keycode == KEY_Q or event.physical_keycode == KEY_Q):
+		if not event.echo:
+			var was_held := relief_held
+			_set_relief_shortcut(event.pressed and _tools_available()
+				and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed)
+			if was_held or relief_held:
+				get_viewport().set_input_as_handled()
+		elif relief_held:
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.keycode in [KEY_A, KEY_S] and not event.echo:
 		var available: bool = _tools_available() and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed
@@ -825,6 +905,7 @@ func _notification(what: int) -> void:
 		tool_mode_changed.emit()
 		_set_ctrl(false)
 		_set_alt(false)
+		_set_relief_shortcut(false)
 		_set_escape(false)
 		_set_plane_modifier(false, false)
 		_set_plane_modifier(false, true)
@@ -851,12 +932,14 @@ func _draw() -> void:
 			draw_rect(square, color)
 	if onion_enabled and editing_enabled:
 		_draw_onion(visible)
-	if not _draw_surface_channel(visible) and not _draw_lighting(visible):
+	if (normals_shortcut or not _draw_surface_channel(visible)) and not _draw_lighting(visible):
 		_update_composites(visible)
 		for key in textures:
 			var tile_rect := Rect2(offset + Vector2(key * Document.TILE_SIZE) * zoom, Vector2.ONE * Document.TILE_SIZE * zoom)
 			if tile_rect.intersects(visible):
 				draw_texture_rect(textures[key], tile_rect, false)
+	if normals_shortcut:
+		_draw_surface_channel(visible)
 	if document.grid.visible and editing_enabled:
 		_draw_grid(visible)
 	if editing_enabled:
@@ -1040,6 +1123,19 @@ func _selected_light() -> Dictionary:
 				return light
 	return {}
 
+func _visible_light_handles() -> Array[Dictionary]:
+	var handles: Array[Dictionary] = []
+	if not normals_shortcut:
+		var selected := _selected_light()
+		if not selected.is_empty():
+			handles.append(selected)
+		return handles
+	if document != null and document.active_frame().lighting != null:
+		for light in document.active_frame().lighting.lights():
+			if light.visible and light.kind != Lighting.Kind.AMBIENT:
+				handles.append(light)
+	return handles
+
 func _light_handle(light: Dictionary) -> Vector2:
 	var anchor := to_screen(light.position)
 	if light.kind == Lighting.Kind.DIRECTIONAL:
@@ -1047,15 +1143,13 @@ func _light_handle(light: Dictionary) -> Vector2:
 	return anchor
 
 func _draw_light_handle() -> void:
-	var light := _selected_light()
-	if light.is_empty():
-		return
-	var point := _light_handle(light)
-	if light.kind == Lighting.Kind.DIRECTIONAL:
-		draw_line(to_screen(light.position), point, Color("ffd176"), 2.0, true)
-	draw_circle(point, 7.0, Color("26222c"))
-	draw_arc(point, 7.0, 0.0, TAU, 20, Color("ffd176"), 2.0, true)
-	draw_circle(point, 2.0, Color("ffd176"))
+	for light in _visible_light_handles():
+		var point := _light_handle(light)
+		if light.kind == Lighting.Kind.DIRECTIONAL:
+			draw_line(to_screen(light.position), point, Color("ffd176"), 2.0, true)
+		draw_circle(point, 7.0, Color("26222c"))
+		draw_arc(point, 7.0, 0.0, TAU, 20, Color("ffd176"), 2.0, true)
+		draw_circle(point, 2.0, Color("ffd176"))
 
 func _light_input(event: InputEvent) -> bool:
 	if not event is InputEventMouse:
@@ -1088,8 +1182,14 @@ func _light_input(event: InputEvent) -> bool:
 		return false
 	if not Rect2(Vector2.ZERO, size).has_point(point) or not _tools_available():
 		return false
-	var light := _selected_light()
-	if light.is_empty() or _light_handle(light).distance_to(point) > 11.0:
+	var light := {}
+	var nearest := 11.0
+	for candidate in _visible_light_handles():
+		var distance := _light_handle(candidate).distance_to(point)
+		if distance <= nearest:
+			nearest = distance
+			light = candidate
+	if light.is_empty():
 		return false
 	_drag_light = light
 	_drag_light_frame = document.active_frame()
@@ -1108,15 +1208,34 @@ func _finish_light_drag() -> void:
 		document.record_lighting_change(frame, before)
 
 func _draw_surface_channel(visible: Rect2) -> bool:
-	if not editing_enabled or not surface_preview or surface_channel.is_empty():
+	var channel := _display_surface_channel()
+	if not editing_enabled or not (normals_shortcut or surface_preview) or channel.is_empty():
 		return false
 	var layer: Resource = document.active_layer()
+	var tint := Color(1, 1, 1, 0.5 if normals_shortcut else 1.0)
+	var flat := Color(Surface.FLAT, tint.a)
 	if not layer.visible:
+		if normals_shortcut:
+			draw_rect(visible, flat)
 		return true
 	var keys: Dictionary = {}
 	for plane in [layer.paint_tiles, layer.height_tiles, layer.normal_tiles, layer.reflectance_tiles]:
 		for key in plane:
 			keys[key] = true
+	if channel == "normal":
+		for key in layer.height_tiles:
+			for delta in Surface.NEIGHBORS:
+				keys[key + delta] = true
+	if normals_shortcut and visible.has_area():
+		var span := Document.TILE_SIZE * zoom
+		var first := Vector2i(((visible.position - offset) / span).floor())
+		var last := Vector2i(((visible.end - offset) / span).ceil())
+		for y in range(first.y, last.y):
+			for x in range(first.x, last.x):
+				var key := Vector2i(x, y)
+				if not keys.has(key):
+					var rect := Rect2(offset + Vector2(key) * span, Vector2.ONE * span)
+					draw_rect(rect.intersection(visible), flat)
 	for key in keys:
 		var origin: Vector2i = key * Document.TILE_SIZE
 		var rectangle := Rect2(to_screen(Vector2(origin)), Vector2.ONE * Document.TILE_SIZE * zoom)
@@ -1124,22 +1243,22 @@ func _draw_surface_channel(visible: Rect2) -> bool:
 			continue
 		if not _surface_textures.has(key):
 			var image: Image
-			if surface_channel == "normal":
+			if channel == "normal":
 				image = Surface.normal_tile(layer, key, document.dimensions)
 			else:
 				image = Image.create(Document.TILE_SIZE, Document.TILE_SIZE, false, Image.FORMAT_RGBA8)
-				var source: Image = layer.plane_tiles(surface_channel).get(key)
+				var source: Image = layer.plane_tiles(channel).get(key)
 				for y in range(Document.TILE_SIZE):
 					for x in range(Document.TILE_SIZE):
 						var color := source.get_pixel(x, y) if source != null else Color(0, 0, 0, 0)
 						var value := color.r * color.a
-						if surface_channel == "reflectance":
+						if channel == "reflectance":
 							value = lerpf(layer.specular_strength, color.r, color.a)
 						image.set_pixel(x, y, Color(value, value, value))
 			_surface_textures[key] = ImageTexture.create_from_image(image)
 		var cropped := rectangle.intersection(Rect2(offset, Vector2(document.dimensions) * zoom))
 		draw_texture_rect_region(_surface_textures[key], cropped,
-			Rect2((cropped.position - rectangle.position) / zoom, cropped.size / zoom))
+			Rect2((cropped.position - rectangle.position) / zoom, cropped.size / zoom), tint)
 	return true
 
 func _draw_lighting(visible: Rect2) -> bool:

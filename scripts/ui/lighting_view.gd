@@ -30,7 +30,8 @@ func invalidate(keys: Array, damage := Rect2i()) -> void:
 	for key in keys:
 		if not _tiles.has(key):
 			continue
-		if not damage.has_area() or _dirty.get(key) == true:
+		var previous: Variant = _dirty.get(key)
+		if not damage.has_area() or previous is bool:
 			_dirty[key] = true
 			continue
 		var tile := Rect2i(key * TILE, Vector2i.ONE * TILE)
@@ -38,8 +39,7 @@ func invalidate(keys: Array, damage := Rect2i()) -> void:
 		if not region.has_area():
 			continue
 		region.position -= tile.position
-		var previous: Variant = _dirty.get(key, Rect2i())
-		_dirty[key] = previous.merge(region) if previous.has_area() else region
+		_dirty[key] = previous.merge(region) if previous is Rect2i else region
 
 func reset() -> void:
 	for sprite in _tiles.values():

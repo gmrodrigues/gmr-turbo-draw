@@ -2,11 +2,13 @@ extends Node
 
 const Canvas = preload("res://scripts/ui/canvas_view.gd")
 const Document = preload("res://scripts/model/drawing_document.gd")
+const Lighting = preload("res://scripts/model/drawing_lighting.gd")
 const STEPS := [
-	["1 de 4 · Esboço", "Segure Ctrl e desenhe uma forma na folha de treino. Solte Ctrl ao terminar.\n\nO esboço é uma referência separada. Ele aparece em azul na camada atual e não entra na exportação.", "sketch", Color("293b69")],
-	["2 de 4 · Traço", "Sem Ctrl, Shift ou Tab, desenhe o contorno por cima do esboço.\n\nO traço é o destino padrão. Esc funciona como borracha temporária: solte para voltar ao pincel.", "line", Color("293b69")],
-	["3 de 4 · Pintura", "Segure Shift e pinte dentro do contorno. A pintura fica por baixo do traço, mesmo quando feita depois.\n\nToque leve faz ponta fina; mais pressão amplia a área. Com mouse, reduza o tamanho para ter precisão.", "paint", Color("f5ad55")],
-	["4 de 4 · Sombra e brilho", "Segure Tab e passe sobre parte da pintura. O tom escuro selecionado reduz o valor da cor abaixo.\n\nA sombra afeta somente a pintura, preservando traços, matiz e transparência. Um tom mais claro acrescenta brilho. Esc+Tab apaga só a máscara de sombra.", "shadow", Color("222222")]
+	["1 de 5 · Esboço", "Segure Ctrl e desenhe uma forma na folha de treino. Solte Ctrl ao terminar.\n\nO esboço é uma referência separada. Ele aparece em azul na camada atual e não entra na exportação.", "sketch", Color("293b69")],
+	["2 de 5 · Traço", "Sem Ctrl, Shift ou Tab, desenhe o contorno por cima do esboço.\n\nO traço é o destino padrão. Esc funciona como borracha temporária: solte para voltar ao pincel.", "line", Color("293b69")],
+	["3 de 5 · Pintura", "Segure Shift e pinte dentro do contorno. A pintura fica por baixo do traço, mesmo quando feita depois.\n\nToque leve faz ponta fina; mais pressão amplia a área. Com mouse, reduza o tamanho para ter precisão.", "paint", Color("f5ad55")],
+	["4 de 5 · Sombra e brilho", "Segure Tab e passe sobre parte da pintura. O tom escuro selecionado reduz o valor da cor abaixo.\n\nA sombra afeta somente a pintura, preservando traços, matiz e transparência. Um tom mais claro acrescenta brilho. Esc+Tab apaga só a máscara de sombra.", "shadow", Color("222222")],
+	["5 de 5 · Iluminação e relevo", "Duas luzes já iluminam sua pintura. Segure Q e passe sobre ela para criar relevo com borda difusa. Use Esc+Q para apagar.\n\nAtive Caps Lock para ver as normais da camada e arraste o controle amarelo para mudar a direção da luz. Pressione Caps Lock novamente para comparar a pintura iluminada.", "height", Color.WHITE]
 ]
 var editor: Control
 var guide: AcceptDialog
@@ -40,7 +42,7 @@ func setup(host: Control) -> void:
 Glauber Machado Rodrigues, 2026
 [i]Dedicado aos meus filhos Eduardo e Guilherme.[/i]
 
-Comece em Novo documento, escolha largura e altura e desenhe com a caneta ou o mouse. Ajuste cor, tamanho, opacidade e pressão nas ferramentas.
+Comece em Novo documento, escolha largura e altura e desenhe com a caneta ou o mouse. Ajuste cor, tamanho, opacidade, borda difusa e pressão no painel esquerdo. A difusão começa em 0% no desenho e em 100% no relevo.
 
 [b]Cada camada de cada quadro tem quatro subcamadas:[/b]
 • [b]Ctrl · Esboço:[/b] referência entre a pintura e o traço da camada; azul na atual, laranja nas demais. Transparência padrão: 60% na atual e 50% nas outras. Ctrl exibe todos sem aumentar a opacidade. As duas opções de exibição começam marcadas. Não aparece no PNG final.
@@ -48,7 +50,12 @@ Comece em Novo documento, escolha largura e altura e desenhe com a caneta ou o m
 • [b]Shift · Pintura:[/b] sempre abaixo dos traços. Pressão leve permite traços finos; pressão alta cobre áreas maiores.
 • [b]Tab · Sombra:[/b] máscara que modifica o valor da pintura abaixo diretamente para o valor do tom escolhido. Tom escuro sombreia; claro ilumina, preservando matiz e transparência.
 
+[b]Q · Relevo:[/b] segure para pintar com borda difusa. Segure Esc+Q para apagar o relevo com a mesma borda.
+[b]Caps Lock · Normais e luzes:[/b] sobrepõe as normais da camada a 50% e mostra os controles de luz no desenho. No painel Iluminação, adicione luzes e escolha as subcamadas que as recebem.
 [b]Esc · Borracha temporária:[/b] apaga a subcamada em uso. Combine Ctrl+Esc, Shift+Esc ou Tab+Esc. Soltar os modificadores retorna ao traço; Ctrl tem prioridade sobre Tab e Shift.
+
+[b]Espalhar:[/b] espalha a cor na direção do gesto, como um dedo. Tem controles próprios de tamanho, força e distância de arraste. No relevo ou nas normais, espalha a altura.
+[b]Suavizar:[/b] dá um desfoque local na subcamada ativa ou no relevo. Ajuste tamanho, opacidade e borda no painel esquerdo.
 
 [b]Alt · Conta-gotas:[/b] segure Alt e clique ou arraste sobre a arte para escolher sua cor. A lupa 4× aparece no painel superior direito. A paleta guarda a última cor e cores dominantes das subcamadas de pintura visíveis por k-means.
 
@@ -80,6 +87,7 @@ func start_tutorial() -> void:
 	practice_document = Document.new()
 	practice_document.dimensions = Vector2i(480, 360)
 	practice.set_document(practice_document)
+	practice.set_normals_shortcut(false)
 	practice.eraser = false
 	practice.brush_opacity = 1.0
 	practice.pressure_mode = 1
@@ -91,7 +99,7 @@ func start_tutorial() -> void:
 
 func _build_tutorial() -> void:
 	tutorial = ConfirmationDialog.new()
-	tutorial.title = "Tutorial · Subcamadas — folha de treino"
+	tutorial.title = "Tutorial · Desenho e iluminação"
 	tutorial.dialog_hide_on_ok = false
 	tutorial.cancel_button_text = "Sair do tutorial"
 	tutorial.confirmed.connect(advance)
@@ -143,13 +151,23 @@ func _build_tutorial() -> void:
 
 func _set_step() -> void:
 	completed = false
+	var lighting_step: bool = STEPS[step][2] == "height"
+	if lighting_step:
+		var lights: Resource = practice_document.active_frame().ensure_lighting()
+		var ambient: int = lights.add_light(Lighting.Kind.AMBIENT)
+		lights.update_light(ambient, {"intensity": 0.4})
+		var directional: int = lights.add_light(Lighting.Kind.DIRECTIONAL, Vector2(240, 90))
+		lights.update_light(directional, {"intensity": 0.7, "direction": Vector2(0.7, 0.7)})
+		size_input.value = 40
+		practice.brush_size = 40
+	tone_input.visible = not lighting_step
 	baseline_state = practice_document.state_id
 	heading.text = STEPS[step][0]
 	instructions.text = STEPS[step][1]
 	practice.brush_color = STEPS[step][3]
 	tone_input.color = practice.brush_color
 	feedback.text = "Faça o exercício na folha ao lado."
-	next_button.text = "Concluir tutorial" if step == 3 else "Próxima etapa"
+	next_button.text = "Concluir tutorial" if step == STEPS.size() - 1 else "Próxima etapa"
 	next_button.disabled = true
 
 func _check_exercise() -> void:
@@ -170,7 +188,7 @@ func advance() -> void:
 	if not completed:
 		return
 	practice.finish_stroke()
-	if step < 3:
+	if step + 1 < STEPS.size():
 		step += 1
 		_set_step()
 	else:

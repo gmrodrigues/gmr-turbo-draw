@@ -5,6 +5,7 @@ func practice_stroke(guide: Node, plane: String) -> void:
 	view._set_ctrl(plane == "sketch")
 	view._set_plane_modifier(plane == "paint", false)
 	view._set_plane_modifier(plane == "shadow", true)
+	view._set_relief_shortcut(plane == "height")
 	view._start_stroke(Vector2(100, 100))
 	view.stroke.add_point(Vector2(180, 100), 0.5, true)
 	view.stroke_has_samples = true
@@ -44,7 +45,12 @@ func run() -> void:
 	check(guide.step == 0, "Não avança sem fazer exercício")
 	practice_stroke(guide, "line")
 	check(guide.next_button.disabled, "Modo errado não libera etapa de esboço")
-	for plane in ["sketch", "line", "paint", "shadow"]:
+	for plane in ["sketch", "line", "paint", "shadow", "height"]:
+		if plane == "height":
+			check(guide.practice_document.active_frame().lighting.has_visible_lights()
+				and guide.practice._visible_light_handles().is_empty(), "Etapa final prepara as luzes da folha de treino")
+			guide.practice.set_normals_shortcut(true)
+			check(guide.practice._visible_light_handles().size() == 1, "Etapa permite ver e mover o controle de luz")
 		practice_stroke(guide, plane)
 		check(not guide.next_button.disabled, "Gesto correto libera etapa: " + plane)
 		if plane == "paint":

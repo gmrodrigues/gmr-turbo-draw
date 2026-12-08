@@ -10,6 +10,9 @@ var frame_id: int
 var broad_pressure := false
 var sketch := false
 var plane := "line"
+var softness := 0.0
+var smudge_drag := 0.0
+var smoothing := false
 var target_tiles: Dictionary
 var selection: RefCounted
 var color: Color
@@ -31,11 +34,14 @@ var close_paint_loop := false
 var paint_path := PackedVector2Array()
 var paint_pressures := PackedFloat32Array()
 
-func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: float, brush_opacity: float, erasing: bool, mode: int, sketch_target := false, plane_target := "line") -> void:
+func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: float, brush_opacity: float, erasing: bool, mode: int, sketch_target := false, plane_target := "line", edge_softness := 0.0, drag := 0.0, smooth_edges := false) -> void:
 	document = target
 	layer = target.active_layer()
 	sketch = sketch_target
 	plane = "sketch" if sketch else plane_target
+	softness = clampf(edge_softness, 0.0, 1.0)
+	smudge_drag = clampf(drag, 0.0, 1.0)
+	smoothing = smooth_edges
 	target_tiles = layer.plane_tiles(plane)
 	frame_id = target.active_frame_id
 	selection = target.active_frame().selection
@@ -43,14 +49,14 @@ func _init(target: Resource, point: Vector2, brush_color: Color, brush_size: flo
 	color = brush_color
 	base_diameter = clampf(brush_size, 1, 128)
 	original_pressure_mode = mode
-	opacity = clampf(brush_opacity, 0, 1) * color.a
+	opacity = clampf(brush_opacity, 0, 1) * (1.0 if smoothing or smudge_drag > 0.0 else color.a)
 	set_erasing(erasing)
 
 func set_erasing(value: bool) -> void:
 	if value:
 		close_paint_loop = false
 	erase = value
-	broad_pressure = plane in ["paint", "shadow"] or erase
+	broad_pressure = (erase or (not smoothing and smudge_drag == 0.0)) and plane != "height" and (plane in ["paint", "shadow"] or erase)
 	diameter = base_diameter * (4.0 if broad_pressure else 1.0)
 	pressure_mode = 1 if broad_pressure else original_pressure_mode
 
@@ -71,7 +77,9 @@ func add_point(point: Vector2, pressure: float, first := false) -> void:
 			paint_pressures.append(effective)
 	var raster_started := PerfTrace.begin()
 	var segment := _clip_segment(previous, point)
-	if segment.size() == 2:
+	var smudging := smudge_drag > 0.0 and not erase
+	var travel := point - previous
+	if segment.size() == 2 and (not smudging or not travel.is_zero_approx()):
 		var start: float = segment[0]
 		var end: float = segment[1]
 		var start_point := previous.lerp(point, start)
@@ -79,11 +87,13 @@ func add_point(point: Vector2, pressure: float, first := false) -> void:
 		var minimum_size := diameter
 		if pressure_mode == 1:
 			minimum_size *= _size_pressure(minf(previous_pressure, effective))
-		var spacing := maxf(0.5, minimum_size * 0.2)
-		var steps := maxi(1, ceili(start_point.distance_to(end_point) / spacing))
-		for i in range(steps + 1):
+		var spacing := maxf(0.5, minimum_size * (0.1 if smudging else 0.2))
+		var length := start_point.distance_to(end_point)
+		var steps := maxi(1, ceili(length / spacing))
+		var displacement := (end_point - start_point) / steps if smudging else Vector2.ZERO
+		for i in range(1 if smudging else 0, steps + 1):
 			var fraction := lerpf(start, end, float(i) / steps)
-			_stamp(previous.lerp(point, fraction), lerpf(previous_pressure, effective, fraction))
+			_stamp(previous.lerp(point, fraction), lerpf(previous_pressure, effective, fraction), displacement)
 	PerfTrace.end("rasterization", raster_started)
 	previous = point
 	previous_pressure = effective
@@ -114,7 +124,7 @@ func _size_pressure(pressure: float) -> float:
 	# Keep light strokes precise; reserve the broad footprint for firm pressure.
 	return pressure * pressure if broad_pressure else pressure
 
-func _stamp(center: Vector2, pressure: float) -> void:
+func _stamp(center: Vector2, pressure: float, displacement: Vector2) -> void:
 	var radius := maxf(0.5, diameter * (_size_pressure(pressure) if pressure_mode == 1 else 1.0) / 2.0)
 	var strength := opacity * (pressure if pressure_mode == 2 else 1.0)
 	if strength <= 0:
@@ -125,6 +135,10 @@ func _stamp(center: Vector2, pressure: float) -> void:
 	if not bounds.has_area():
 		return
 	modified_bounds = modified_bounds.merge(bounds) if modified_bounds.has_area() else bounds
+	if smudge_drag > 0.0 and not erase:
+		if not displacement.is_zero_approx():
+			_smudge_stamp(bounds, center, radius, strength * 0.75, displacement)
+		return
 	var first_tile := minimum / Document.TILE_SIZE
 	var last_tile := maximum / Document.TILE_SIZE
 	for tile_y in range(first_tile.y, last_tile.y + 1):
@@ -144,9 +158,19 @@ func _stamp_tile(key: Vector2i, region: Rect2i, center: Vector2, radius: float, 
 	var mask: Image = coverage.get(key)
 	var target: Image = target_tiles.get(key)
 	var changed := false
+	var filtering := smoothing and not erase
+	var page_end := Vector2i(document.dimensions) - Vector2i.ONE
+	var outer_radius := radius + 0.5
+	var feather := lerpf(1.0, maxf(1.0, outer_radius - radius * 0.2), softness)
+	var inner_radius := outer_radius - feather
+	var feather_mix := minf(1.0, feather - 1.0)
 	for y in range(region.position.y, region.end.y):
 		for x in range(region.position.x, region.end.x):
-			var alpha := clampf(radius + 0.5 - (Vector2(x, y) + Vector2.ONE * 0.5).distance_to(center), 0, 1) * strength
+			var distance := (Vector2(x, y) + Vector2.ONE * 0.5).distance_to(center)
+			var edge := clampf(outer_radius - distance, 0, 1)
+			if feather_mix > 0.0:
+				edge = lerpf(edge, 1.0 - smoothstep(inner_radius, outer_radius, distance), feather_mix)
+			var alpha := edge * strength
 			if alpha <= 0:
 				continue
 			var local := Vector2i(x, y) - origin
@@ -154,18 +178,104 @@ func _stamp_tile(key: Vector2i, region: Rect2i, center: Vector2, radius: float, 
 				alpha *= selection_tile.get_pixelv(local).r
 				if alpha <= 0:
 					continue
+			if mask != null and alpha <= mask.get_pixelv(local).r:
+				continue
+			var filtered: Color
+			if filtering:
+				var original: Image = target if mask == null else source
+				var base := Color(0, 0, 0, 0) if original == null else original.get_pixelv(local)
+				filtered = _smooth_pixel(Vector2i(x, y), base, alpha, page_end)
+				if filtered.to_rgba32() == base.to_rgba32():
+					continue
 			if mask == null:
+				if plane == "height" and erase and target == null:
+					return
 				_prepare_tile(key)
 				source = before[key]
 				mask = coverage[key]
 				target = target_tiles[key]
-			if alpha <= mask.get_pixelv(local).r:
-				continue
+			if filtering:
+				target.set_pixelv(local, filtered)
+			else:
+				_blend_pixel(source, target, local, alpha)
 			mask.set_pixelv(local, Color(alpha, 0, 0))
-			_blend_pixel(source, target, local, alpha)
 			changed = true
 	if changed:
 		modified[key] = true
+
+func _smooth_pixel(point: Vector2i, base: Color, strength: float, page_end: Vector2i) -> Color:
+	# Each pass samples the original pixels, including across tile boundaries.
+	var average := Color(0, 0, 0, 0)
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var sample := (point + Vector2i(x, y)).clamp(Vector2i.ZERO, page_end)
+			var key := sample / Document.TILE_SIZE
+			var image: Image = before[key] if before.has(key) else target_tiles.get(key)
+			if image != null:
+				var weight := (2 if x == 0 else 1) * (2 if y == 0 else 1)
+				average += _premultiply(image.get_pixelv(sample % Document.TILE_SIZE)) * weight
+	return _unpremultiply(_premultiply(base).lerp(average / 16.0, strength))
+
+func _smudge_stamp(bounds: Rect2i, center: Vector2, radius: float, strength: float, displacement: Vector2) -> void:
+	if target_tiles.is_empty():
+		return
+	var pickup := -displacement * smudge_drag
+	var origin := Vector2i(pickup.floor())
+	var fraction := pickup - Vector2(origin)
+	var positions: Array[Vector2i] = []
+	var colors := PackedColorArray()
+	var page_end := Vector2i(document.dimensions) - Vector2i.ONE
+	var radius_with_edge := radius + 0.5
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			var point := Vector2i(x, y)
+			var distance := (Vector2(point) + Vector2(0.5, 0.5)).distance_to(center)
+			var amount := strength * (1.0 - smoothstep(radius * 0.25, radius_with_edge, distance))
+			if selection.active:
+				amount *= selection.coverage(point)
+			if amount <= 0.0:
+				continue
+			var base := _smudge_pixel(point)
+			var premultiplied := _premultiply(base)
+			var source := _smudge_sample(point + origin, fraction, page_end)
+			if source.is_equal_approx(premultiplied):
+				continue
+			var mixed := premultiplied.lerp(source, amount)
+			var result := _unpremultiply(mixed)
+			if result.to_rgba32() != base.to_rgba32():
+				positions.append(point)
+				colors.append(result)
+	# Commit together so every pixel in the stamp samples the same state.
+	for index in range(positions.size()):
+		var point := positions[index]
+		var key := point / Document.TILE_SIZE
+		if not before.has(key):
+			_prepare_tile(key)
+		target_tiles[key].set_pixelv(point % Document.TILE_SIZE, colors[index])
+		modified[key] = true
+
+func _smudge_sample(origin: Vector2i, fraction: Vector2, page_end: Vector2i) -> Color:
+	var upper := _premultiply(_smudge_pixel(origin.clamp(Vector2i.ZERO, page_end)))
+	if fraction.x > 0.0:
+		upper = upper.lerp(_premultiply(_smudge_pixel((origin + Vector2i.RIGHT).clamp(Vector2i.ZERO, page_end))), fraction.x)
+	if fraction.y <= 0.0:
+		return upper
+	var lower := _premultiply(_smudge_pixel((origin + Vector2i.DOWN).clamp(Vector2i.ZERO, page_end)))
+	if fraction.x > 0.0:
+		lower = lower.lerp(_premultiply(_smudge_pixel((origin + Vector2i.ONE).clamp(Vector2i.ZERO, page_end))), fraction.x)
+	return upper.lerp(lower, fraction.y)
+
+func _smudge_pixel(point: Vector2i) -> Color:
+	var image: Image = target_tiles.get(point / Document.TILE_SIZE)
+	return Color(0, 0, 0, 0) if image == null else image.get_pixelv(point % Document.TILE_SIZE)
+
+static func _premultiply(value: Color) -> Color:
+	return Color(value.r * value.a, value.g * value.a, value.b * value.a, value.a)
+
+static func _unpremultiply(value: Color) -> Color:
+	if value.a <= 0.0:
+		return Color(0, 0, 0, 0)
+	return Color(value.r / value.a, value.g / value.a, value.b / value.a, value.a)
 
 func fill_polygon(points: PackedVector2Array) -> void:
 	if not layer.reference_scene.is_empty() or (not sketch and not layer.visible) or points.size() < 3:
